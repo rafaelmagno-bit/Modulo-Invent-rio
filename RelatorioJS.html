@@ -248,35 +248,138 @@ function emitirRelatorioSetorialOficial(listaUas, mapaBensPorUa, membros, siglaU
     `;
   });
 
-  // 4. Injeta o estilo de impressão uma única vez na página atual
-  if (!document.getElementById('estilo-impressao-relatorio')) {
-    const style = document.createElement('style');
-    style.id = 'estilo-impressao-relatorio';
-    style.innerHTML = `
-      #area-impressao-relatorio {
-        display: none;
-      }
-      @media print {
-        body > *:not(#area-impressao-relatorio) {
-          display: none !important;
-        }
-        #area-impressao-relatorio {
-          display: block !important;
-          position: static !important;
-          width: 100% !important;
-          background: #fff !important;
-          color: #000 !important;
-        }
-        @page {
-          size: A4 portrait;
-          margin: 15mm;
-        }
-      }
-    `;
-    document.head.appendChild(style);
+  // 4. Injeta ou atualiza o CSS exclusivo de impressão (isolado em #area-impressao-relatorio)
+  let styleImpressao = document.getElementById('estilo-impressao-relatorio');
+  if (!styleImpressao) {
+    styleImpressao = document.createElement('style');
+    styleImpressao.id = 'estilo-impressao-relatorio';
+    document.head.appendChild(styleImpressao);
   }
 
-  // 5. Cria ou reutiliza o container do relatório no DOM da página atual
+  styleImpressao.innerHTML = `
+    #area-impressao-relatorio {
+      display: none;
+    }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 15mm;
+      }
+
+      html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      body > *:not(#area-impressao-relatorio) {
+        display: none !important;
+      }
+
+      #area-impressao-relatorio {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-family: Arial, Helvetica, sans-serif !important;
+        font-size: 11px !important;
+        line-height: 1.35 !important;
+      }
+
+      #area-impressao-relatorio .cabecalho {
+        text-align: center;
+        margin-bottom: 18px;
+        text-transform: uppercase;
+        border-bottom: 1.5px solid #000000;
+        padding-bottom: 10px;
+      }
+
+      #area-impressao-relatorio .cabecalho h1 {
+        font-size: 14px !important;
+        margin: 0 !important;
+        font-weight: bold !important;
+        color: #000000 !important;
+      }
+
+      #area-impressao-relatorio .cabecalho h2 {
+        font-size: 12px !important;
+        margin: 4px 0 !important;
+        font-weight: bold !important;
+        color: #000000 !important;
+      }
+
+      #area-impressao-relatorio .cabecalho h3 {
+        font-size: 11px !important;
+        margin: 0 !important;
+        font-weight: normal !important;
+        color: #000000 !important;
+      }
+
+      #area-impressao-relatorio .secao-titulo {
+        font-weight: bold !important;
+        margin-top: 16px !important;
+        margin-bottom: 6px !important;
+        text-transform: uppercase;
+        font-size: 11px !important;
+        color: #000000 !important;
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+
+      #area-impressao-relatorio table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        table-layout: fixed !important;
+        margin-bottom: 14px !important;
+      }
+
+      #area-impressao-relatorio thead {
+        display: table-header-group;
+      }
+
+      #area-impressao-relatorio tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+
+      #area-impressao-relatorio th,
+      #area-impressao-relatorio td {
+        border: 1px solid #000000 !important;
+        padding: 5px 6px !important;
+        text-align: left;
+        vertical-align: top;
+        font-size: 10px !important;
+        color: #000000 !important;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+      }
+
+      #area-impressao-relatorio th {
+        background-color: #f0f0f0 !important;
+        font-weight: bold !important;
+        text-transform: uppercase;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      #area-impressao-relatorio .bloco-ua {
+        margin-top: 14px !important;
+      }
+
+      #area-impressao-relatorio .titulo-ua {
+        font-weight: bold !important;
+        margin-bottom: 4px !important;
+        font-size: 11px !important;
+        color: #000000 !important;
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+    }
+  `;
+
+  // 5. Cria ou reutiliza o container do relatório na página atual
   let containerRelatorio = document.getElementById('area-impressao-relatorio');
   if (!containerRelatorio) {
     containerRelatorio = document.createElement('div');
@@ -284,20 +387,48 @@ function emitirRelatorioSetorialOficial(listaUas, mapaBensPorUa, membros, siglaU
     document.body.appendChild(containerRelatorio);
   }
 
-  // 6. Insere o conteúdo HTML do relatório (mantenha suas variáveis e estilos internos)
+  // 6. Monta o documento oficial completo com todas as tags <table> e cabeçalhos
   containerRelatorio.innerHTML = `
-    <style>
-      /* Cole aqui as classes CSS do seu relatório (tabelas, cabeçalho, bordas, etc.) */
-    </style>
-    <div class="documento-oficial">
-      <!-- Cole aqui o HTML do cabeçalho e tabelas do relatório -->
-      ${linhasMembros}
-      ${linhasResumoUas}
-      ${blocosBensAgrupados}
+    <div class="cabecalho">
+      <h1>UNIVERSIDADE FEDERAL DE PERNAMBUCO</h1>
+      <h2>UG: ${siglaUg}</h2>
+      <h3>Levantamento do Inventário de Bens Móveis 2026</h3>
     </div>
+
+    <div class="secao-titulo">COMISSÃO SETORIAL DE INVENTÁRIO</div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 42%;">Nome do Membro</th>
+          <th style="width: 36%;">Função / Cargo na Comissão</th>
+          <th style="width: 22%;">SIAPE / Vínculo</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${linhasMembros}
+      </tbody>
+    </table>
+
+    <div class="secao-titulo">RESUMO DAS UNIDADES ADMINISTRATIVAS (UAS)</div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 15%;">Código SIPAC</th>
+          <th style="width: 55%;">Unidade Administrativa (UA)</th>
+          <th style="width: 12%; text-align: center;">Qtd. Bens</th>
+          <th style="width: 18%; text-align: center;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${linhasResumoUas}
+      </tbody>
+    </table>
+
+    <div class="secao-titulo" style="margin-top: 22px;">DETALHAMENTO DOS BENS AGRUPADOS POR UA</div>
+    ${blocosBensAgrupados}
   `;
 
-  // 7. Encerra o estado de loading e dispara a impressão nativa
+  // 7. Encerra o loading e dispara a impressão
   setTimeout(function() {
     alternarLoadingBotaoRelatorio(false);
     window.print();
