@@ -7,63 +7,11 @@ var NOME_ABA_INVENTARIO = "INVENTARIO_BENS";
 
 /**
  * Busca apenas os tombamentos que possuem valor na Coluna G e estão atribuídos ao bolsista.
- * Função de LEITURA PURA (não distribui mais nada ao ser chamada).
+ * Função de LEITURA PURA (não distribui nada ao ser chamada).
  */
 function getTombosBolsista(emailBolsista) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName(NOME_ABA_INVENTARIO);
-    if (!sheet) return [];
-
-    var values = sheet.getDataRange().getValues();
-    var tombosDoBolsista = [];
-    var emailProcurado = String(emailBolsista || '').toLowerCase().trim();
-
-    // Loop a partir da linha 2 (i = 1) ignorando o cabeçalho
-    for (var i = 1; i < values.length; i++) {
-      var linhaAtual = i + 1;
-      var tomboOriginal = String(values[i][6] || '').trim();  // Coluna G (índice 6)
-      var bolsistaResponsavel = String(values[i][18] || '').trim().toLowerCase(); // Coluna S (índice 18)
-
-      // IGNORA se o tombo original estiver vazio ou for apenas traço '-'
-      if (!tomboOriginal || tomboOriginal === '-') {
-        continue;
-      }
-
-      // Se a linha estiver atribuída a este bolsista
-      if (bolsistaResponsavel === emailProcurado) {
-        var descricao = String(values[i][9] || '-').trim();      // Coluna J (índice 9)
-        var tomboConvertido = String(values[i][19] || '').trim(); // Coluna T (índice 19)
-
-        tombosDoBolsista.push({
-          linha: linhaAtual,
-          tomboOriginal: tomboOriginal,
-          descricao: descricao,
-          tomboConvertido: tomboConvertido,
-          status: tomboConvertido ? "CONVERTIDO" : "PENDENTE"
-        });
-      }
-    }
-
-    return tombosDoBolsista;
-  } catch (e) {
-    throw new Error("Erro ao carregar tombos do bolsista: " + e.message);
-  }
-}
-
-
-
-/**
- * Busca apenas os tombamentos que possuem valor na Coluna G e estão atribuídos ao bolsista
- */
-function getTombosBolsista(emailBolsista) {
-  try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    
-    // 1. Executa a redistribuição equilibrada apenas de linhas com tombo original preenchido
-    distribuirTombosPendentes(ss);
-
-    // 2. Busca os tombos atribuídos ao bolsista logado
     var sheet = ss.getSheetByName(NOME_ABA_INVENTARIO);
     if (!sheet) return [];
 
