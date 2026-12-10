@@ -1,15 +1,24 @@
+<!-- ===================================================================== -->
+<!-- TELA 1: PAINEL GERENCIAL DE INVENTÁRIOS                               -->
+<!-- ===================================================================== -->
 <div id="screen-gerencial" class="screen-panel" style="display: none;">
   <!-- Cabeçalho da Visão Gerencial -->
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;">
     <div>
       <h2 style="margin: 0; color: #800000; font-size: 20px;">Painel Gerencial de Inventários</h2>
       <p style="margin: 5px 0 0 0; color: #666; font-size: 13px;">Acompanhamento global das Unidades Gestoras (UGs) e Bolsistas</p>
     </div>
-    <div>
-      <button onclick="abrirModalCadastroComissao()" class="btn-principal" style="background-color: #28a745; font-size: 13px; margin-right: 8px;">
+    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+      <button type="button" onclick="abrirModalCadastroComissao()" class="btn-principal" style="background-color: #28a745; font-size: 13px;">
         👥 Cadastrar Comissão
       </button>
-      <button onclick="carregarPainelGerencial()" class="btn-principal" style="background-color: #0056b3; font-size: 13px;">
+      <button type="button" onclick="abrirCentralRelatoriosGerenciais()" class="btn-principal" style="background-color: #6f42c1; font-size: 13px;">
+        📊 Relatórios para Fechamento
+      </button>
+      <button type="button" onclick="abrirTelaRelatorioFinal2026()" class="btn-principal" style="background-color: #1a3a6c; font-size: 13px;">
+        📑 Relatório Final 2026 (IA / Word)
+      </button>
+      <button type="button" onclick="carregarPainelGerencial()" class="btn-principal" style="background-color: #0056b3; font-size: 13px;">
         🔄 Atualizar Dados
       </button>
     </div>
@@ -32,6 +41,30 @@
     <div style="background: #f8f9fa; border-left: 4px solid #0056b3; padding: 15px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
       <span style="font-size: 12px; color: #666; font-weight: 600; text-transform: uppercase;">Tombos Convertidos</span>
       <h3 id="kpi-total-tombos-bolsistas" style="margin: 5px 0 0 0; font-size: 20px; color: #333;">0 / 0</h3>
+    </div>
+  </div>
+
+  <!-- Emissão do Relatório Final de Entrega por UG (Modelo Oficial da Comissão) -->
+  <div style="background: white; border-radius: 10px; padding: 18px 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); margin-bottom: 25px; border-left: 4px solid #800000;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 15px;">
+      <div style="flex: 1; min-width: 260px;">
+        <h3 style="margin: 0 0 4px 0; color: #800000; font-size: 16px;">📄 Emitir Relatório Final de Entrega por UG</h3>
+        <p style="margin: 0 0 10px 0; color: #666; font-size: 12px;">
+          Gera o relatório oficial completo (Comissão, Resumo de UAs e Detalhamento de Bens) no mesmo padrão emitido pelo Presidente da Comissão.
+        </p>
+        <label for="gerencial-select-ug-relatorio" style="display: block; font-size: 12px; font-weight: bold; color: #333; margin-bottom: 4px;">
+          Selecione a Unidade Gestora (UG):
+        </label>
+        <select id="gerencial-select-ug-relatorio" style="width: 100%; max-width: 450px; padding: 9px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; background: #fff;">
+          <option value="">Carregando Unidades Gestoras...</option>
+        </select>
+      </div>
+
+      <div>
+        <button type="button" id="btn-gerar-relatorio-ug-gerencial" onclick="gerarRelatorioFinalUgGerencial()" class="btn-principal" style="background-color: #800000; font-size: 13px; padding: 10px 18px;">
+          🖨️ Gerar Relatório em PDF
+        </button>
+      </div>
     </div>
   </div>
 
@@ -59,7 +92,7 @@
     </table>
   </div>
 
-  <!-- Nova Seção: Acompanhamento da Conversão de Tombos pelos Bolsistas -->
+  <!-- Acompanhamento da Conversão de Tombos pelos Bolsistas -->
   <div style="background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); margin-bottom: 30px;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
       <h3 style="margin: 0;">🎓 Conversão de Tombos pelos Bolsistas</h3>
@@ -81,6 +114,33 @@
       </tbody>
       <tfoot id="tfoot-gerencial-bolsistas"></tfoot>
     </table>
+  </div>
+
+  <!-- CENTRAL DE RELATÓRIOS GERENCIAIS PARA O RELATÓRIO FINAL -->
+  <div id="secao-relatorios-gerenciais" style="display: none; background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 30px; border-top: 4px solid #6f42c1;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px;">
+      <div>
+        <h3 style="margin: 0; color: #6f42c1;">📊 Central de Relatórios Gerenciais (Subsídio ao Relatório Final)</h3>
+        <small id="rel-ger-timestamp" style="color: #666;">Clique em atualizar para consolidar os dados.</small>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" onclick="carregarRelatoriosGerenciais()" class="btn-principal" style="background-color: #0056b3; font-size: 12px;">🔄 Recalcular</button>
+        <button type="button" onclick="imprimirRelatorioGerencialConsolidado()" class="btn-principal" style="background-color: #800000; font-size: 12px;">🖨️ Imprimir / Salvar PDF</button>
+        <button type="button" onclick="fecharCentralRelatoriosGerenciais()" class="btn-principal" style="background-color: #6c757d; font-size: 12px;">✖ Fechar</button>
+      </div>
+    </div>
+
+    <!-- Navegação por Abas -->
+    <div style="display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 18px;">
+      <button type="button" class="tab-rel-ger" onclick="trocarAbaRelatorioGerencial('tab-resumo-ugs', this)" style="padding: 8px 14px; border: 1px solid #ddd; background: #6f42c1; color: #fff; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold;">1. Entregas e Cobertura (Tab. 1, 5 e 6)</button>
+      <button type="button" class="tab-rel-ger" onclick="trocarAbaRelatorioGerencial('tab-conservacao', this)" style="padding: 8px 14px; border: 1px solid #ddd; background: #f8f9fa; color: #333; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold;">2. Conservação e Inservíveis (Tab. 7 / Gráf. 1 e 2)</button>
+      <button type="button" class="tab-rel-ger" onclick="trocarAbaRelatorioGerencial('tab-novos-indicadores', this)" style="padding: 8px 14px; border: 1px solid #ddd; background: #f8f9fa; color: #333; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold;">3. Novos Indicadores (Sem Plaqueta, SIADS e Cronograma)</button>
+      <button type="button" class="tab-rel-ger" onclick="trocarAbaRelatorioGerencial('tab-graficos', this)" style="padding: 8px 14px; border: 1px solid #ddd; background: #f8f9fa; color: #333; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold;">4. Gráficos (PNG para Relatório)</button>
+    </div>
+
+    <div id="conteudo-relatorios-gerenciais">
+      <p style="text-align: center; color: #666; padding: 30px;">Carregando consolidação...</p>
+    </div>
   </div>
 
   <!-- Modal Cadastrar Comissão Setorial -->
@@ -150,24 +210,157 @@
       </table>
 
       <div style="display: flex; justify-content: flex-end; gap: 10px;">
-        <button onclick="fecharModalCadastroComissao()" style="padding: 8px 15px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;">Cancelar</button>
-        <button onclick="salvarComissaoFinal()" style="padding: 8px 15px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">💾 Salvar no Banco (USUARIOS)</button>
+        <button type="button" onclick="fecharModalCadastroComissao()" style="padding: 8px 15px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;">Cancelar</button>
+        <button type="button" onclick="salvarComissaoFinal()" style="padding: 8px 15px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">💾 Salvar no Banco (USUARIOS)</button>
       </div>
     </div>
   </div>
-</div>
+</div> <!-- FIM DE #screen-gerencial -->
+
+
+<!-- ===================================================================== -->
+<!-- TELA 2 DEDICADA: PROCESSAMENTO, EDIÇÃO E EXPORTAÇÃO WORD (2026)       -->
+<!-- ===================================================================== -->
+<div id="screen-relatorio-final-2026" class="screen-panel" style="display: none; max-width: 1120px; margin: 0 auto; padding-bottom: 40px;">
+
+  <!-- Barra Superior de Navegação da Tela -->
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: #fff; padding: 16px 20px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); margin-bottom: 20px; border-left: 5px solid #1a3a6c;">
+    <div>
+      <button type="button" onclick="voltarAoPainelGerencialDeRelatorio()" style="background: #f1f3f4; border: 1px solid #ccc; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; color: #333; margin-bottom: 6px;">
+        ← Voltar ao Painel Gerencial
+      </button>
+      <h2 style="margin: 0; color: #1a3a6c; font-size: 20px;">📑 Processamento do Relatório Final — Inventário 2026</h2>
+      <p style="margin: 3px 0 0 0; color: #666; font-size: 12px;">
+        Consolide os dados do levantamento, processe a redação oficial, edite o texto livremente e exporte em formato Word.
+      </p>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+      <span id="badge-status-gemini" style="font-size: 11px; padding: 5px 10px; border-radius: 12px; background: #f1f3f4; color: #555; font-weight: 600;">
+        Verificando API Gemini...
+      </span>
+      <button type="button" onclick="alternarPainelChaveGemini()" style="font-size: 12px; padding: 6px 12px; border: 1px solid #ccc; background: #fff; border-radius: 6px; cursor: pointer; font-weight: 600;">
+        🔑 Configurar Chave Gemini
+      </button>
+    </div>
+  </div>
+
+  <!-- Painel Retrátil da Chave API Gemini -->
+  <div id="box-config-gemini" style="display: none; background: #f8f9fa; border: 1px solid #dce3ec; border-radius: 8px; padding: 14px 18px; margin-bottom: 18px;">
+    <label style="display: block; font-size: 12px; font-weight: bold; color: #333; margin-bottom: 6px;">
+      Chave de API do Google Gemini (armazenada com segurança no servidor do Apps Script):
+    </label>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <input type="password" id="input-gemini-api-key" placeholder="Cole sua chave AIzaSy..." style="flex: 1; min-width: 260px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px;">
+      <button type="button" onclick="salvarChaveGeminiSistema()" class="btn-principal" style="background-color: #1a73e8; font-size: 12px; padding: 8px 16px;">
+        💾 Salvar Chave
+      </button>
+    </div>
+    <small style="display: block; margin-top: 6px; color: #666; font-size: 11px;">
+      Caso não informe uma chave, o sistema utilizará o gerador institucional padrão já adaptado aos Ofícios Circulares nº 18, 21, 22 e 47/2026 e às Portarias de 13/10/2026.
+    </small>
+  </div>
+
+  <!-- Bloco 1: Parâmetros Institucionais Pré-preenchidos com os Ofícios e Portarias 2026 -->
+  <div style="background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); margin-bottom: 22px;">
+    <h3 style="margin: 0 0 12px 0; color: #333; font-size: 15px; border-bottom: 1px solid #eee; padding-bottom: 8px;">
+      1. Parâmetros Institucionais e Atos Normativos do Exercício 2026
+    </h3>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px;">
+      <div>
+        <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Ofícios Circulares Expedidos (2026)</label>
+        <input type="text" id="rf2026-oficios" value="Ofícios Circulares nº 18, 21 e 22/2026 – CBMAC-PROAD e Ofício Circular nº 47/2026 – DGPD-PROAD" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
+      </div>
+      <div>
+        <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Portarias das Comissões Setoriais</label>
+        <input type="text" id="rf2026-portarias-setoriais" value="Portarias de Designação das Comissões Setoriais (Boletim Oficial UFPE de 13/10/2026)" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
+      </div>
+      <div>
+        <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Portaria da Comissão Permanente</label>
+        <input type="text" id="rf2026-portaria-permanente" value="Portaria de Pessoal UFPE (Comissão Permanente de Inventário 2026)" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
+      </div>
+      <div>
+        <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Abertura e Webinar de Capacitação</label>
+        <input type="text" id="rf2026-data-abertura" value="16/09/2026 (Treinamento on-line às 10h via Google Meet)" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
+      </div>
+      <div>
+        <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Prazo Indicação Comissões Setoriais</label>
+        <input type="text" id="rf2026-prazo-comissoes" value="25/09/2026 (prorrogado pelo Ofício Circular nº 22/2026)" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
+      </div>
+      <div>
+        <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Período Levantamento e Entrega Setorial</label>
+        <input type="text" id="rf2026-periodo-levantamento" value="16/09/2026 a 04/12/2026 (prorrogado pelo Ofício Circular nº 47/2026)" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
+      </div>
+      <div>
+        <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Processamento e Relatório Geral</label>
+        <input type="text" id="rf2026-periodo-processamento" value="07/12/2026 a 31/12/2026" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
+      </div>
+      <div>
+        <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Local e Data de Fechamento</label>
+        <input type="text" id="rf2026-data-relatorio" value="Recife, 30 de dezembro de 2026." style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
+      </div>
+    </div>
+
+    <div style="margin-bottom: 14px;">
+      <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">
+        Observações ou Destaques Adicionais (Opcional — serão incorporados na redação):
+      </label>
+      <textarea id="rf2026-observacoes" rows="2" placeholder="Ex: Destacar o empenho das comissões na regularização de bens sem plaqueta e na migração SIADS..." style="width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 12px; resize: vertical;"></textarea>
+    </div>
+
+    <div style="display: flex; justify-content: flex-end; gap: 10px;">
+      <button type="button" id="btn-processar-relatorio-final-2026" onclick="processarRelatorioFinal2026()" class="btn-principal" style="background-color: #1a3a6c; font-size: 14px; padding: 11px 22px;">
+        ✨ Processar Redação do Relatório Final 2026
+      </button>
+    </div>
+  </div>
+
+  <!-- Bloco 2: Área de Edição Livre do Relatório Processado + Exportação Word -->
+  <div id="secao-editor-relatorio-2026" style="display: none; background: #fff; border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,0.08); overflow: hidden; border: 1px solid #dce3ec;">
+
+    <!-- Barra Fixa de Edição e Exportação -->
+    <div style="position: sticky; top: 0; z-index: 20; background: #1a3a6c; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+      <div>
+        <strong style="font-size: 14px;">✏️ Editor do Relatório Final 2026 (Clique em qualquer trecho para alterar o texto)</strong>
+        <div id="badge-origem-texto-2026" style="font-size: 11px; opacity: 0.92; margin-top: 2px;"></div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+        <button type="button" onclick="executarComandoEditorWord('bold')" title="Negrito" style="background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35); padding: 6px 10px; border-radius: 5px; cursor: pointer; font-weight: bold;">B</button>
+        <button type="button" onclick="executarComandoEditorWord('italic')" title="Itálico" style="background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35); padding: 6px 10px; border-radius: 5px; cursor: pointer; font-style: italic;">I</button>
+        <button type="button" onclick="executarComandoEditorWord('underline')" title="Sublinhado" style="background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35); padding: 6px 10px; border-radius: 5px; cursor: pointer; text-decoration: underline;">U</button>
+        <button type="button" onclick="executarComandoEditorWord('justifyFull')" title="Justificar" style="background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35); padding: 6px 10px; border-radius: 5px; cursor: pointer; font-size: 12px;">≡ Justificar</button>
+
+        <button type="button" onclick="exportarRelatorioFinal2026Word()" style="background: #2b579a; color: #fff; border: 1px solid rgba(255,255,255,0.4); padding: 8px 14px; border-radius: 6px; font-weight: bold; font-size: 12px; cursor: pointer; margin-left: 6px;">
+          📘 Baixar Word (.doc)
+        </button>
+        <button type="button" onclick="imprimirRelatorioFinal2026Oficial()" style="background: #28a745; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; font-size: 12px; cursor: pointer;">
+          🖨️ Imprimir / PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- Corpo Editável do Documento Oficial -->
+    <div id="container-documento-relatorio-2026" contenteditable="true" style="padding: 40px 50px; font-family: 'Times New Roman', Georgia, serif; color: #111; line-height: 1.6; font-size: 13px; min-height: 500px; outline: none;">
+    </div>
+  </div>
+
+</div> <!-- FIM DE #screen-relatorio-final-2026 -->
 
 <script>
   function carregarPainelGerencial() {
-    if (typeof google !== 'undefined' && google.script && google.script.run) {
-      google.script.run
-        .withSuccessHandler(renderizarDashboardGerencial)
-        .withFailureHandler(function(err) {
-          alert("Erro ao carregar dados gerenciais: " + err.message);
-        })
-        .getDadosDashboardGerencial();
-    }
+  carregarSelectUgsRelatorioGerencial();
+
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run
+      .withSuccessHandler(renderizarDashboardGerencial)
+      .withFailureHandler(function(err) {
+        alert("Erro ao carregar dados gerenciais: " + err.message);
+      })
+      .getDadosDashboardGerencial();
   }
+}
 
   function validarEExibirPainelGerencial(perfilUsuario) {
     var painel = document.getElementById('screen-gerencial');
@@ -209,6 +402,15 @@
     atualizarTextoElemento(['kpi-total-uas', 'metric-total-uas'], totalUas);
     atualizarTextoElemento(['kpi-total-bens', 'metric-total-bens'], totalBens);
     atualizarTextoElemento(['kpi-total-tombos-bolsistas'], `${totalTombosConvertidos} / ${totalTombosBolsistas} (${pctTombos}%)`);
+
+    // Aproveita a lista de UGs já carregada pelo dashboard como preenchimento imediato
+  if (dados.ugs && Array.isArray(dados.ugs) && dados.ugs.length > 0) {
+    const ugsDashboard = dados.ugs.map(u => ({
+      codigo: u.codigoUg || u.siglaUg,
+      sigla: u.siglaUg || u.codigoUg
+    }));
+    preencherOptionsSelectRelatorioGerencial(ugsDashboard);
+  }
 
     // 2. Renderiza Tabela de UGs
     const tbodyUgs = document.getElementById('tbody-gerencial-ugs');

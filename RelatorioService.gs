@@ -239,3 +239,26 @@ function atualizarStatusUa(codigoSipac, novoStatus) {
     throw new Error(e.message);
   }
 }
+/**
+ * Obtém os dados do Relatório Setorial Oficial para o Perfil Gerencial (SOMENTE LEITURA)
+ * Não altera o status das UAs "Em andamento" para "Concluída".
+ */
+function obterDadosRelatorioUgGerencial(codigoUg) {
+  try {
+    if (!codigoUg) throw new Error("Selecione uma Unidade Gestora.");
+
+    var ugsEquivalentes = obterUgsEquivalentes(codigoUg);
+    var listaUas = getResumoRelatorioSetorial(ugsEquivalentes);
+    var mapaBensPorUa = buscarBensPorUa(ugsEquivalentes);
+    var membrosComissao = buscarMembrosComissaoUg(ugsEquivalentes);
+
+    return {
+      listaUas: listaUas,
+      mapaBensPorUa: mapaBensPorUa,
+      membros: membrosComissao
+    };
+  } catch (e) {
+    Logger.log("Erro em obterDadosRelatorioUgGerencial: " + e.toString());
+    throw new Error(e.message);
+  }
+}

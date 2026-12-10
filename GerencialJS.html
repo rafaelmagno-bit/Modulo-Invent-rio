@@ -1,14 +1,18 @@
 <script>
   function carregarPainelGerencial() {
-    if (typeof google !== 'undefined' && google.script && google.script.run) {
-      google.script.run
-        .withSuccessHandler(renderizarDashboardGerencial)
-        .withFailureHandler(function(err) {
-          alert("Erro ao carregar dados gerenciais: " + err.message);
-        })
-        .getDadosDashboardGerencial();
-    }
+  if (typeof carregarSelectUgsRelatorioGerencial === 'function') {
+    carregarSelectUgsRelatorioGerencial();
   }
+
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run
+      .withSuccessHandler(renderizarDashboardGerencial)
+      .withFailureHandler(function(err) {
+        alert("Erro ao carregar dados gerenciais: " + err.message);
+      })
+      .getDadosDashboardGerencial();
+  }
+}
 
   function validarEExibirPainelGerencial(perfilUsuario) {
   var painel = document.getElementById('screen-gerencial');
@@ -113,4 +117,1835 @@ function salvarComissaoGerencial() {
     })
     .salvarComissaoSetorial(dados);
 }
+
+let cacheDadosRelatorioGerencial = null;
+
+function abrirCentralRelatoriosGerenciais() {
+  const secao = document.getElementById('secao-relatorios-gerenciais');
+  if (secao) {
+    secao.style.display = 'block';
+    secao.scrollIntoView({ behavior: 'smooth' });
+  }
+  carregarRelatoriosGerenciais();
+}
+
+function fecharCentralRelatoriosGerenciais() {
+  const secao = document.getElementById('secao-relatorios-gerenciais');
+  if (secao) secao.style.display = 'none';
+}
+
+function carregarRelatoriosGerenciais() {
+  const container = document.getElementById('conteudo-relatorios-gerenciais');
+  if (container) {
+    container.innerHTML = '<p style="text-align:center; padding: 30px; color:#555;">⏳ Consolidando todas as abas do inventário...</p>';
+  }
+
+  google.script.run
+    .withSuccessHandler(function(dados) {
+      cacheDadosRelatorioGerencial = dados;
+      const elTs = document.getElementById('rel-ger-timestamp');
+      if (elTs) elTs.textContent = 'Consolidado em: ' + dados.geradoEm;
+      renderizarRelatoriosGerenciais(dados);
+    })
+    .withFailureHandler(function(err) {
+      if (container) {
+        container.innerHTML = '<p style="color:#dc3545; text-align:center; padding:20px;">Erro: ' + err.message + '</p>';
+      }
+    })
+    .getDadosRelatoriosGerenciais();
+}
+
+function trocarAbaRelatorioGerencial(idAba, btnClicado) {
+  document.querySelectorAll('.painel-aba-rel-ger').forEach(p => p.style.display = 'none');
+  const alvo = document.getElementById(idAba);
+  if (alvo) alvo.style.display = 'block';
+
+  document.querySelectorAll('.tab-rel-ger').forEach(b => {
+    b.style.background = '#f8f9fa';
+    b.style.color = '#333';
+  });
+  if (btnClicado) {
+    btnClicado.style.background = '#6f42c1';
+    btnClicado.style.color = '#fff';
+  }
+}
+
+function formatarMoedaBr(valor) {
+  return Number(valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function renderizarRelatoriosGerenciais(d) {
+  const container = document.getElementById('conteudo-relatorios-gerenciais');
+  if (!container) return;
+
+  const r = d.resumoExecutivo;
+  const c = d.totaisConservacao;
+  const totalInserviveis = c.OCIOSO + c.RECUPERAVEL + c.ANTIECONOMICO + c.IRRECUPERAVEL;
+
+  // --- ABA 1: TABELAS 1, 4, 5 e 6 (COM POSIÇÃO NO SIADS E VALOR CONTÁBIL) ---
+  const linhasTab1456 = d.ugs.map(u => {
+    let corCobertura = '#333';
+    if (u.pctCoberturaSiads !== null) {
+      if (u.pctCoberturaSiads === 0) corCobertura = '#dc3545';
+      else if (u.pctCoberturaSiads > 100) corCobertura = '#0056b3';
+      else if (u.pctCoberturaSiads >= 70) corCobertura = '#28a745';
+      else corCobertura = '#d39e00';
+    }
+
+    return `
+      <tr style="border-bottom:1px solid #eee;">
+        <td style="padding:8px;">${u.codigoUg}</td>
+        <td style="padding:8px;"><strong>${u.siglaUg}</strong><br><small style="color:#666;">${u.nomeUg}</small></td>
+        <td style="padding:8px;">${u.tipoAtuacao} (${u.qtdMembros})<br><small style="color:#555;">Ofício: ${u.oficio}</small></td>
+        <td style="padding:8px; text-align:center;">${u.uasConcluidas + u.uasSemCarga}/${u.totalUas} (${u.pctUasConcluidas}%)</td>
+        <td style="padding:8px; text-align:right;">${u.bensSiads.toLocaleString('pt-BR')} <small style="color:#666;">(${u.pctQtdSiads}%)</small></td>
+        <td style="padding:8px; text-align:right; white-space:nowrap;">${formatarMoedaBr(u.valorSiads)} <small style="color:#666;">(${u.pctValorSiads}%)</small></td>
+        <td style="padding:8px; text-align:right; font-weight:bold;">${u.qtdInventariada.toLocaleString('pt-BR')} <small style="color:#666; font-weight:normal;">(${u.pctParticipacao}%)</small></td>
+        <td style="padding:8px; text-align:right; font-weight:bold; color:${corCobertura};">
+          ${u.pctCoberturaSiads !== null ? u.pctCoberturaSiads + '%' : 'N/D'}
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  // --- ABA 2: TABELA 7 e GRÁFICO 2 (CONSERVAÇÃO E INSERVÍVEIS) ---
+  const linhasTab7 = d.ugs.map(u => `
+    <tr style="border-bottom:1px solid #eee;">
+      <td style="padding:8px;">${u.codigoUg}</td>
+      <td style="padding:8px; font-weight:bold;">${u.siglaUg}</td>
+      <td style="padding:8px; text-align:right;">${u.conservacao.EM_USO.toLocaleString('pt-BR')}</td>
+      <td style="padding:8px; text-align:right;">${u.conservacao.OCIOSO.toLocaleString('pt-BR')}</td>
+      <td style="padding:8px; text-align:right;">${u.conservacao.RECUPERAVEL.toLocaleString('pt-BR')}</td>
+      <td style="padding:8px; text-align:right;">${u.conservacao.ANTIECONOMICO.toLocaleString('pt-BR')}</td>
+      <td style="padding:8px; text-align:right;">${u.conservacao.IRRECUPERAVEL.toLocaleString('pt-BR')}</td>
+      <td style="padding:8px; text-align:right; color:#856404;">${u.conservacao.NAO_INFORMADO.toLocaleString('pt-BR')}</td>
+      <td style="padding:8px; text-align:right; font-weight:bold; color:#800000;">${u.inserviveis.toLocaleString('pt-BR')}</td>
+      <td style="padding:8px; text-align:right; font-weight:bold;">${u.qtdInventariada.toLocaleString('pt-BR')}</td>
+    </tr>
+  `).join('');
+
+  // --- ABA 3: NOVOS INDICADORES ---
+  const linhasMotivos = d.motivosSemPlaqueta.map(m => `
+    <tr style="border-bottom:1px solid #eee;">
+      <td style="padding:8px;">${m.motivo}</td>
+      <td style="padding:8px; text-align:right; font-weight:bold;">${m.quantidade.toLocaleString('pt-BR')}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="2" style="padding:12px; text-align:center; color:#777;">Nenhum item sem plaqueta registrado.</td></tr>';
+
+  const linhasEvolucao = d.evolucaoMensal.map(e => `
+    <tr style="border-bottom:1px solid #eee;">
+      <td style="padding:8px;">${e.mesRef}</td>
+      <td style="padding:8px; text-align:right; font-weight:bold;">${e.quantidade.toLocaleString('pt-BR')}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="2" style="padding:12px; text-align:center; color:#777;">Sem datas válidas registradas.</td></tr>';
+
+  const pctSiads = d.conversaoSiads.comTombo > 0
+    ? Math.round((d.conversaoSiads.convertidos / d.conversaoSiads.comTombo) * 100)
+    : 0;
+
+  container.innerHTML = `
+    <!-- ABA 1: TABELAS 1, 4, 5 e 6 -->
+    <div id="tab-resumo-ugs" class="painel-aba-rel-ger">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-bottom:14px;">
+        <div style="background:#f8f9fa; padding:10px 12px; border-radius:6px; border-left:4px solid #343a40;">
+          <small style="color:#666; font-weight:bold;">CARGA NO SIADS (QTD)</small>
+          <div style="font-size:18px; font-weight:bold;">${r.totalBensSiads.toLocaleString('pt-BR')}</div>
+        </div>
+        <div style="background:#f8f9fa; padding:10px 12px; border-radius:6px; border-left:4px solid #28a745;">
+          <small style="color:#666; font-weight:bold;">VALOR PATRIMONIAL SIADS</small>
+          <div style="font-size:16px; font-weight:bold; color:#155724;">${formatarMoedaBr(r.totalValorSiads)}</div>
+        </div>
+        <div style="background:#f8f9fa; padding:10px 12px; border-radius:6px; border-left:4px solid #800000;">
+          <small style="color:#666; font-weight:bold;">BENS INVENTARIADOS</small>
+          <div style="font-size:18px; font-weight:bold; color:#800000;">${r.totalBensInventariados.toLocaleString('pt-BR')}</div>
+        </div>
+        <div style="background:#f8f9fa; padding:10px 12px; border-radius:6px; border-left:4px solid #0056b3;">
+          <small style="color:#666; font-weight:bold;">COBERTURA GLOBAL</small>
+          <div style="font-size:18px; font-weight:bold; color:#0056b3;">${r.pctCoberturaGlobal !== null ? r.pctCoberturaGlobal + '%' : 'N/D'}</div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+        <p style="margin:0; font-size:13px; color:#555;">
+          <strong>Participação:</strong> ${r.ugsComLevantamento} UGs entregues | ${r.ugsSemLevantamento} UGs sem registros | ${r.totalServidoresDesignados} servidores designados.
+        </p>
+        <button onclick="exportarCsvRelatorioGerencial('cobertura')" style="padding:6px 12px; background:#28a745; color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:12px;">📥 Exportar CSV (Tab. 1, 4, 5 e 6)</button>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+          <thead>
+            <tr style="background:#f1f3f5; border-bottom:2px solid #ccc; text-align:left;">
+              <th style="padding:8px;">Cód. UG</th>
+              <th style="padding:8px;">Unidade Gestora</th>
+              <th style="padding:8px;">Comissão / Ofício</th>
+              <th style="padding:8px; text-align:center;">UAs Concluídas</th>
+              <th style="padding:8px; text-align:right;">Bens SIADS (Tab. 4)</th>
+              <th style="padding:8px; text-align:right;">Valor SIADS (R$)</th>
+              <th style="padding:8px; text-align:right;">Inventariados (Tab. 5)</th>
+              <th style="padding:8px; text-align:right;">% Cobertura (Tab. 6)</th>
+            </tr>
+          </thead>
+          <tbody>${linhasTab1456}</tbody>
+          <tfoot>
+            <tr style="background:#f8f9fa; font-weight:bold; border-top:2px solid #999;">
+              <td colspan="4" style="padding:8px;">TOTAL GERAL</td>
+              <td style="padding:8px; text-align:right;">${r.totalBensSiads.toLocaleString('pt-BR')} (100%)</td>
+              <td style="padding:8px; text-align:right; white-space:nowrap;">${formatarMoedaBr(r.totalValorSiads)} (100%)</td>
+              <td style="padding:8px; text-align:right;">${r.totalBensInventariados.toLocaleString('pt-BR')} (100%)</td>
+              <td style="padding:8px; text-align:right; color:#0056b3;">${r.pctCoberturaGlobal !== null ? r.pctCoberturaGlobal + '%' : 'N/D'}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- ABA 2 -->
+    <div id="tab-conservacao" class="painel-aba-rel-ger" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <p style="margin:0; font-size:13px; color:#555;">
+          <strong>Totais (Decreto nº 9.373/2018):</strong> Em Uso: ${c.EM_USO.toLocaleString('pt-BR')} | Inservíveis: ${totalInserviveis.toLocaleString('pt-BR')} | Não Informado: ${c.NAO_INFORMADO.toLocaleString('pt-BR')}
+        </p>
+        <button onclick="exportarCsvRelatorioGerencial('conservacao')" style="padding:6px 12px; background:#28a745; color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:12px;">📥 Exportar CSV (Tab. 7)</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+          <thead>
+            <tr style="background:#f1f3f5; border-bottom:2px solid #ccc; text-align:right;">
+              <th style="padding:8px; text-align:left;">Cód. UG</th>
+              <th style="padding:8px; text-align:left;">Sigla</th>
+              <th style="padding:8px;">Em Uso</th>
+              <th style="padding:8px;">Ocioso</th>
+              <th style="padding:8px;">Recuperável</th>
+              <th style="padding:8px;">Antieconômico</th>
+              <th style="padding:8px;">Irrecuperável</th>
+              <th style="padding:8px;">Não Informado</th>
+              <th style="padding:8px; color:#800000;">Total Inservíveis</th>
+              <th style="padding:8px;">Total Geral</th>
+            </tr>
+          </thead>
+          <tbody>${linhasTab7}</tbody>
+          <tfoot>
+            <tr style="background:#f8f9fa; font-weight:bold; border-top:2px solid #999; text-align:right;">
+              <td colspan="2" style="padding:8px; text-align:left;">TOTAL GERAL</td>
+              <td style="padding:8px;">${c.EM_USO.toLocaleString('pt-BR')}</td>
+              <td style="padding:8px;">${c.OCIOSO.toLocaleString('pt-BR')}</td>
+              <td style="padding:8px;">${c.RECUPERAVEL.toLocaleString('pt-BR')}</td>
+              <td style="padding:8px;">${c.ANTIECONOMICO.toLocaleString('pt-BR')}</td>
+              <td style="padding:8px;">${c.IRRECUPERAVEL.toLocaleString('pt-BR')}</td>
+              <td style="padding:8px;">${c.NAO_INFORMADO.toLocaleString('pt-BR')}</td>
+              <td style="padding:8px; color:#800000;">${totalInserviveis.toLocaleString('pt-BR')}</td>
+              <td style="padding:8px;">${r.totalBensInventariados.toLocaleString('pt-BR')}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- ABA 3 -->
+    <div id="tab-novos-indicadores" class="painel-aba-rel-ger" style="display:none;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:20px;">
+        <div style="background:#fff3cd; padding:12px; border-radius:6px; border-left:4px solid #ffc107;">
+          <small style="font-weight:bold; color:#856404;">BENS SEM PLAQUETA</small>
+          <div style="font-size:20px; font-weight:bold;">${r.totalSemPlaqueta.toLocaleString('pt-BR')}</div>
+          <small>${r.totalSemPlaquetaComProcesso.toLocaleString('pt-BR')} possuem nº de processo</small>
+        </div>
+        <div style="background:#d1ecf1; padding:12px; border-radius:6px; border-left:4px solid #17a2b8;">
+          <small style="font-weight:bold; color:#0c5460;">CONVERSÃO SIPAC → SIADS</small>
+          <div style="font-size:20px; font-weight:bold;">${pctSiads}%</div>
+          <small>${d.conversaoSiads.convertidos.toLocaleString('pt-BR')} de ${d.conversaoSiads.comTombo.toLocaleString('pt-BR')} itens com tombo</small>
+        </div>
+        <div style="background:#d4edda; padding:12px; border-radius:6px; border-left:4px solid #28a745;">
+          <small style="font-weight:bold; color:#155724;">COM CORRESPONSÁVEL</small>
+          <div style="font-size:20px; font-weight:bold;">${r.pctCorresponsavelGlobal}%</div>
+          <small>Itens com servidor identificado</small>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div>
+          <h4 style="margin:0 0 8px 0; color:#333;">Classificação de Bens Sem Plaqueta</h4>
+          <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <thead><tr style="background:#f1f3f5;"><th style="padding:8px; text-align:left;">Classificação</th><th style="padding:8px; text-align:right;">Qtd</th></tr></thead>
+            <tbody>${linhasMotivos}</tbody>
+          </table>
+        </div>
+        <div>
+          <h4 style="margin:0 0 8px 0; color:#333;">Evolução Mensal do Levantamento</h4>
+          <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <thead><tr style="background:#f1f3f5;"><th style="padding:8px; text-align:left;">Mês/Ano</th><th style="padding:8px; text-align:right;">Itens Registrados</th></tr></thead>
+            <tbody>${linhasEvolucao}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABA 4: GRÁFICOS -->
+    <div id="tab-graficos" class="painel-aba-rel-ger" style="display:none;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:24px;">
+        <div style="border:1px solid #e0e0e0; border-radius:8px; padding:16px; background:#fff;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h4 style="margin:0; font-size:14px; color:#333;">Gráfico 1 — Bens por Estado de Conservação</h4>
+            <button onclick="baixarGraficoPng('canvas-grafico-conservacao', 'Grafico_1_Estado_Conservacao.png')" style="padding:5px 10px; background:#0056b3; color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:11px;">⬇️ Baixar PNG</button>
+          </div>
+          <div style="position:relative; height:320px;">
+            <canvas id="canvas-grafico-conservacao"></canvas>
+          </div>
+        </div>
+
+        <div style="border:1px solid #e0e0e0; border-radius:8px; padding:16px; background:#fff;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h4 style="margin:0; font-size:14px; color:#333;">Gráfico 3 — Evolução Mensal do Levantamento</h4>
+            <button onclick="baixarGraficoPng('canvas-grafico-evolucao', 'Grafico_3_Evolucao_Mensal.png')" style="padding:5px 10px; background:#0056b3; color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:11px;">⬇️ Baixar PNG</button>
+          </div>
+          <div style="position:relative; height:320px;">
+            <canvas id="canvas-grafico-evolucao"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div style="border:1px solid #e0e0e0; border-radius:8px; padding:16px; background:#fff; margin-top:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h4 style="margin:0; font-size:14px; color:#333;">Gráfico 2 — Bens Inservíveis Inventariados por Unidade Gestora</h4>
+          <button onclick="baixarGraficoPng('canvas-grafico-inserviveis', 'Grafico_2_Inserviveis_por_UG.png')" style="padding:5px 10px; background:#0056b3; color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:11px;">⬇️ Baixar PNG</button>
+        </div>
+        <div style="position:relative; height:360px;">
+          <canvas id="canvas-grafico-inserviveis"></canvas>
+        </div>
+      </div>
+
+      <div style="border:1px solid #e0e0e0; border-radius:8px; padding:16px; background:#fff; margin-top:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h4 style="margin:0; font-size:14px; color:#333;">Gráfico 4 — Comparativo: Carga no SIADS × Bens Inventariados por UG</h4>
+          <button onclick="baixarGraficoPng('canvas-grafico-siads-comparativo', 'Grafico_4_SIADS_vs_Inventariado.png')" style="padding:5px 10px; background:#0056b3; color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:11px;">⬇️ Baixar PNG</button>
+        </div>
+        <div style="position:relative; height:380px;">
+          <canvas id="canvas-grafico-siads-comparativo"></canvas>
+        </div>
+      </div>
+    </div>
+  `;
+
+  renderizarGraficosGerenciais(d);
+}
+
+function exportarCsvRelatorioGerencial(tipo) {
+  if (!cacheDadosRelatorioGerencial) return;
+  const ugs = cacheDadosRelatorioGerencial.ugs;
+  let linhas = [];
+
+  if (tipo === 'cobertura') {
+    linhas.push([
+      'COD_UG', 'SIGLA', 'UNIDADE_GESTORA', 'TIPO_ATUACAO', 'QTD_MEMBROS', 'OFICIO',
+      'UAS_CONCLUIDAS_OU_SEM_CARGA', 'TOTAL_UAS',
+      'BENS_SIADS_QTD', 'PCT_QTD_SIADS', 'VALOR_SIADS_BRL', 'PCT_VALOR_SIADS',
+      'BENS_INVENTARIADOS_QTD', 'PCT_INVENTARIADO', 'PCT_COBERTURA_SIADS', 'DIFERENCA_QTD'
+    ].join(';'));
+
+    ugs.forEach(u => {
+      linhas.push([
+        u.codigoUg,
+        u.siglaUg,
+        '"' + u.nomeUg + '"',
+        u.tipoAtuacao,
+        u.qtdMembros,
+        '"' + u.oficio + '"',
+        (u.uasConcluidas + u.uasSemCarga),
+        u.totalUas,
+        u.bensSiads,
+        String(u.pctQtdSiads).replace('.', ',') + '%',
+        String(u.valorSiads.toFixed(2)).replace('.', ','),
+        String(u.pctValorSiads).replace('.', ',') + '%',
+        u.qtdInventariada,
+        String(u.pctParticipacao).replace('.', ',') + '%',
+        u.pctCoberturaSiads !== null ? String(u.pctCoberturaSiads).replace('.', ',') + '%' : 'N/D',
+        u.diferencaSiads
+      ].join(';'));
+    });
+  } else if (tipo === 'conservacao') {
+    linhas.push(['COD_UG', 'SIGLA', 'EM_USO', 'OCIOSO', 'RECUPERAVEL', 'ANTIECONOMICO', 'IRRECUPERAVEL', 'NAO_INFORMADO', 'TOTAL_INSERVIVEIS', 'TOTAL_INVENTARIADO'].join(';'));
+    ugs.forEach(u => {
+      linhas.push([
+        u.codigoUg, u.siglaUg, u.conservacao.EM_USO, u.conservacao.OCIOSO,
+        u.conservacao.RECUPERAVEL, u.conservacao.ANTIECONOMICO,
+        u.conservacao.IRRECUPERAVEL, u.conservacao.NAO_INFORMADO,
+        u.inserviveis, u.qtdInventariada
+      ].join(';'));
+    });
+  }
+
+  const blob = new Blob(["\uFEFF" + linhas.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'Relatorio_Gerencial_' + tipo + '.csv';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function imprimirRelatorioGerencialConsolidado() {
+  if (!cacheDadosRelatorioGerencial) return;
+
+  if (!document.getElementById('estilo-impressao-gerencial')) {
+    const style = document.createElement('style');
+    style.id = 'estilo-impressao-gerencial';
+    style.innerHTML = `
+      #area-impressao-gerencial { display: none; }
+      @media print {
+        body > *:not(#area-impressao-gerencial) { display: none !important; }
+        #area-impressao-gerencial { display: block !important; font-family: Arial, sans-serif; color: #000; }
+        #area-impressao-gerencial table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 10px; }
+        #area-impressao-gerencial th, #area-impressao-gerencial td { border: 1px solid #999; padding: 4px 6px; }
+        #area-impressao-gerencial tr { break-inside: avoid; page-break-inside: avoid; }
+        #area-impressao-gerencial h2, #area-impressao-gerencial h3, #area-impressao-gerencial h4 { color: #800000; page-break-after: avoid; break-after: avoid; }
+        .quebra-pagina { page-break-before: always; break-before: page; }
+        @page { size: A4 landscape; margin: 12mm; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  let area = document.getElementById('area-impressao-gerencial');
+  if (!area) {
+    area = document.createElement('div');
+    area.id = 'area-impressao-gerencial';
+    document.body.appendChild(area);
+  }
+
+  // Garante que os gráficos sejam dimensionados antes da captura, mesmo se a Aba 4 ainda não tiver sido aberta
+  const tabGraficos = document.getElementById('tab-graficos');
+  const estavaOculta = tabGraficos && tabGraficos.style.display === 'none';
+
+  if (estavaOculta) {
+    tabGraficos.style.display = 'block';
+    if (typeof instanciasGraficosGerenciais !== 'undefined') {
+      Object.values(instanciasGraficosGerenciais).forEach(chart => {
+        chart.resize();
+        chart.update('none');
+      });
+    }
+  }
+
+  const cCons = document.getElementById('canvas-grafico-conservacao');
+  const cIns  = document.getElementById('canvas-grafico-inserviveis');
+  const cEvo  = document.getElementById('canvas-grafico-evolucao');
+
+  const imgCons = (cCons && cCons.width > 0) ? cCons.toDataURL('image/png') : '';
+  const imgIns  = (cIns && cIns.width > 0)   ? cIns.toDataURL('image/png')  : '';
+  const imgEvo  = (cEvo && cEvo.width > 0)   ? cEvo.toDataURL('image/png')  : '';
+
+  if (estavaOculta) {
+    tabGraficos.style.display = 'none';
+  }
+
+  const aba1 = document.getElementById('tab-resumo-ugs')?.innerHTML || '';
+  const aba2 = document.getElementById('tab-conservacao')?.innerHTML || '';
+  const aba3 = document.getElementById('tab-novos-indicadores')?.innerHTML || '';
+
+  area.innerHTML = `
+    <h2>Relatório Gerencial Consolidado — Inventário de Bens Móveis</h2>
+    <p><strong>Gerado em:</strong> ${cacheDadosRelatorioGerencial.geradoEm}</p>
+
+    <h3>1. Entregas, Comissões e Cobertura por Unidade Gestora</h3>
+    ${aba1}
+
+    <div class="quebra-pagina"></div>
+    <h3>2. Estado de Conservação e Bens Inservíveis por UG (Decreto nº 9.373/2018)</h3>
+    ${aba2}
+
+    <div class="quebra-pagina"></div>
+    <h3>3. Indicadores Complementares (Sem Plaqueta, Migração SIADS e Evolução)</h3>
+    ${aba3}
+
+    <div class="quebra-pagina"></div>
+    <h3>4. Representação Gráfica</h3>
+    <div style="display:flex; gap:16px; justify-content:space-between; margin-bottom:20px;">
+      ${imgCons ? `<div style="width:48%; text-align:center;"><h4>Gráfico 1 — Estado de Conservação</h4><img src="${imgCons}" style="max-width:100%; border:1px solid #ddd;"></div>` : ''}
+      ${imgEvo  ? `<div style="width:48%; text-align:center;"><h4>Gráfico 3 — Evolução Mensal</h4><img src="${imgEvo}" style="max-width:100%; border:1px solid #ddd;"></div>` : ''}
+    </div>
+    ${imgIns ? `<div style="text-align:center;"><h4>Gráfico 2 — Bens Inservíveis por UG</h4><img src="${imgIns}" style="max-width:100%; max-height:360px; border:1px solid #ddd;"></div>` : ''}
+  `;
+
+  // Remove botões de exportação apenas na cópia de impressão
+  area.querySelectorAll('button').forEach(b => b.remove());
+
+  setTimeout(() => window.print(), 200);
+}
+
+// Guarda as instâncias ativas para destruir antes de redesenhar ao clicar em "Recalcular"
+const instanciasGraficosGerenciais = {};
+
+// Plugin para garantir fundo branco sólido ao exportar o PNG (evita fundo transparente)
+const pluginFundoBranco = {
+  id: 'fundoBrancoExportacao',
+  beforeDraw: (chart) => {
+    const ctx = chart.canvas.getContext('2d');
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, chart.width, chart.height);
+    ctx.restore();
+  }
+};
+
+function destruirGraficoSeExistir(chave) {
+  if (instanciasGraficosGerenciais[chave]) {
+    instanciasGraficosGerenciais[chave].destroy();
+    delete instanciasGraficosGerenciais[chave];
+  }
+}
+
+function renderizarGraficosGerenciais(d) {
+  if (typeof Chart === 'undefined') {
+    console.warn('Chart.js não carregado no Index.html.');
+    return;
+  }
+
+  if (typeof ChartDataLabels !== 'undefined') {
+    Chart.register(ChartDataLabels);
+  }
+
+  // --- GRÁFICO 1: ESTADO DE CONSERVAÇÃO (ROSCAS / PIZZA COM %) ---
+  destruirGraficoSeExistir('conservacao');
+  const ctxCons = document.getElementById('canvas-grafico-conservacao');
+  if (ctxCons) {
+    const c = d.totaisConservacao;
+    const valoresCons = [
+      c.EM_USO, c.OCIOSO, c.RECUPERAVEL,
+      c.ANTIECONOMICO, c.IRRECUPERAVEL, c.NAO_INFORMADO
+    ];
+    const totalCons = valoresCons.reduce((acc, v) => acc + v, 0) || 1;
+
+    instanciasGraficosGerenciais.conservacao = new Chart(ctxCons, {
+      type: 'doughnut',
+      data: {
+        labels: ['Em Uso', 'Ocioso', 'Recuperável', 'Antieconômico', 'Irrecuperável', 'Não Informado'],
+        datasets: [{
+          data: valoresCons,
+          backgroundColor: ['#2e7d32', '#1976d2', '#fbc02d', '#f57c00', '#c62828', '#757575'],
+          borderColor: '#ffffff',
+          borderWidth: 2
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'right', labels: { font: { size: 11 } } },
+          datalabels: {
+            color: '#fff',
+            font: { weight: 'bold', size: 11 },
+            formatter: (val) => {
+              const pct = (val / totalCons) * 100;
+              return pct >= 2 ? pct.toFixed(1) + '%' : ''; // Oculta rótulo em fatias muito finas para não sobrepor
+            }
+          }
+        }
+      },
+      plugins: [pluginFundoBranco]
+    });
+  }
+
+  // --- GRÁFICO 2: BENS INSERVÍVEIS POR UG (BARRAS ORDENADAS) ---
+  destruirGraficoSeExistir('inserviveis');
+  const ctxIns = document.getElementById('canvas-grafico-inserviveis');
+  if (ctxIns) {
+    const ugsComInserviveis = d.ugs
+      .filter(u => u.inserviveis > 0)
+      .sort((a, b) => b.inserviveis - a.inserviveis);
+
+    instanciasGraficosGerenciais.inserviveis = new Chart(ctxIns, {
+      type: 'bar',
+      data: {
+        labels: ugsComInserviveis.map(u => u.siglaUg),
+        datasets: [{
+          label: 'Bens Inservíveis (Ocioso + Recuperável + Antieconômico + Irrecuperável)',
+          data: ugsComInserviveis.map(u => u.inserviveis),
+          backgroundColor: '#800000',
+          borderRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { ticks: { autoSkip: false, maxRotation: 45, minRotation: 45, font: { size: 10 } } },
+          y: { beginAtZero: true }
+        },
+        plugins: {
+          legend: { display: false },
+          datalabels: {
+            anchor: 'end',
+            align: 'top',
+            color: '#333',
+            font: { weight: 'bold', size: 10 },
+            formatter: (val) => val.toLocaleString('pt-BR')
+          }
+        }
+      },
+      plugins: [pluginFundoBranco]
+    });
+  }
+
+  // --- GRÁFICO 3: EVOLUÇÃO MENSAL DO LEVANTAMENTO ---
+  destruirGraficoSeExistir('evolucao');
+  const ctxEvo = document.getElementById('canvas-grafico-evolucao');
+  if (ctxEvo) {
+    instanciasGraficosGerenciais.evolucao = new Chart(ctxEvo, {
+      type: 'line',
+      data: {
+        labels: d.evolucaoMensal.map(e => e.mesRef),
+        datasets: [{
+          label: 'Bens Inventariados no Mês',
+          data: d.evolucaoMensal.map(e => e.quantidade),
+          borderColor: '#0056b3',
+          backgroundColor: 'rgba(0, 86, 179, 0.12)',
+          fill: true,
+          tension: 0.25,
+          pointRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true } },
+        plugins: {
+          legend: { display: false },
+          datalabels: {
+            anchor: 'end',
+            align: 'top',
+            color: '#0056b3',
+            font: { weight: 'bold', size: 10 },
+            formatter: (val) => val.toLocaleString('pt-BR')
+          }
+        }
+      },
+      plugins: [pluginFundoBranco]
+    });
+  }
+  // --- GRÁFICO 4: COMPARATIVO SIADS x INVENTARIADO POR UG ---
+  destruirGraficoSeExistir('siadsComparativo');
+  const ctxSiads = document.getElementById('canvas-grafico-siads-comparativo');
+  if (ctxSiads) {
+    const ugsComCarga = d.ugs
+      .filter(u => u.bensSiads > 0 || u.qtdInventariada > 0)
+      .sort((a, b) => b.bensSiads - a.bensSiads);
+
+    instanciasGraficosGerenciais.siadsComparativo = new Chart(ctxSiads, {
+      type: 'bar',
+      data: {
+        labels: ugsComCarga.map(u => u.siglaUg),
+        datasets: [
+          {
+            label: 'Posição no SIADS (Ativos)',
+            data: ugsComCarga.map(u => u.bensSiads),
+            backgroundColor: '#adb5bd',
+            borderRadius: 3
+          },
+          {
+            label: 'Bens Inventariados',
+            data: ugsComCarga.map(u => u.qtdInventariada),
+            backgroundColor: '#800000',
+            borderRadius: 3
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { ticks: { autoSkip: false, maxRotation: 45, minRotation: 45, font: { size: 10 } } },
+          y: { beginAtZero: true }
+        },
+        plugins: {
+          legend: { position: 'top' },
+          datalabels: { display: false } // Desativa rótulos nas barras duplas para manter leitura limpa
+        }
+      },
+      plugins: [pluginFundoBranco]
+    });
+  }
+}
+
+function baixarGraficoPng(canvasId, nomeArquivo) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return alert('Gráfico não encontrado.');
+
+  const link = document.createElement('a');
+  link.href = canvas.toDataURL('image/png', 1.0);
+  link.download = nomeArquivo;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function carregarSelectUgsRelatorioGerencial() {
+  const selectEl = document.getElementById('gerencial-select-ug-relatorio');
+  if (!selectEl) return;
+
+  if (typeof cacheUgsComissao !== 'undefined' && cacheUgsComissao.length > 0) {
+    preencherOptionsSelectRelatorioGerencial(cacheUgsComissao);
+    return;
+  }
+
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run
+      .withSuccessHandler(function(dados) {
+        if (dados && Array.isArray(dados.ugs) && dados.ugs.length > 0) {
+          if (typeof cacheUgsComissao !== 'undefined') {
+            cacheUgsComissao = dados.ugs;
+          }
+          preencherOptionsSelectRelatorioGerencial(dados.ugs);
+        } else if (selectEl.options.length <= 1) {
+          selectEl.innerHTML = '<option value="">Nenhuma UG cadastrada na aba UG</option>';
+        }
+      })
+      .withFailureHandler(function(err) {
+        if (selectEl.options.length <= 1) {
+          selectEl.innerHTML = '<option value="">Erro ao carregar UGs: ' + err.message + '</option>';
+        }
+        console.error("Erro ao carregar UGs para relatório:", err);
+      })
+      .getDadosAuxiliaresComissao();
+  }
+}
+
+function preencherOptionsSelectRelatorioGerencial(listaUgs) {
+  const selectEl = document.getElementById('gerencial-select-ug-relatorio');
+  if (!selectEl || !Array.isArray(listaUgs) || listaUgs.length === 0) return;
+
+  const valorAtual = selectEl.value;
+  const mapaUnico = {};
+
+  listaUgs.forEach(u => {
+    const cod = String(u.codigo || '').trim();
+    const sig = String(u.sigla || cod).trim();
+    if (cod && !mapaUnico[cod]) {
+      mapaUnico[cod] = { codigo: cod, sigla: sig };
+    }
+  });
+
+  const ordenadas = Object.values(mapaUnico).sort((a, b) =>
+    a.sigla.localeCompare(b.sigla)
+  );
+
+  const options = ordenadas
+    .map(u => {
+      const label = u.sigla !== u.codigo ? `${u.sigla} (${u.codigo})` : u.codigo;
+      return `<option value="${u.codigo}" data-sigla="${u.sigla}">${label}</option>`;
+    })
+    .join('');
+
+  selectEl.innerHTML = '<option value="">-- Selecione uma Unidade Gestora --</option>' + options;
+  if (valorAtual) selectEl.value = valorAtual;
+}
+
+/**
+ * Busca os dados da UG selecionada e abre a janela de impressão/PDF no padrão oficial
+ */
+function gerarRelatorioFinalUgGerencial() {
+  const selectEl = document.getElementById('gerencial-select-ug-relatorio');
+  const btn = document.getElementById('btn-gerar-relatorio-ug-gerencial');
+
+  if (!selectEl || !selectEl.value) {
+    alert("Por favor, selecione uma Unidade Gestora antes de gerar o relatório.");
+    return;
+  }
+
+  const codigoUg = selectEl.value;
+  const opcaoSelecionada = selectEl.options[selectEl.selectedIndex];
+  const siglaUg = opcaoSelecionada ? (opcaoSelecionada.getAttribute('data-sigla') || codigoUg) : codigoUg;
+  const tituloUgCabecalho = siglaUg !== codigoUg ? `${siglaUg} (${codigoUg})` : codigoUg;
+
+  const textoOriginalBtn = btn ? btn.innerHTML : '🖨️ Gerar Relatório em PDF';
+  if (btn) {
+    btn.disabled = true;
+    btn.style.opacity = '0.7';
+    btn.style.cursor = 'not-allowed';
+    btn.innerHTML = '⏳ Gerando PDF...';
+  }
+  if (typeof exibirLoading === 'function') {
+    exibirLoading(`Consolidando relatório oficial da UG ${siglaUg}...`);
+  }
+
+  const restaurarBotao = () => {
+    if (btn) {
+      btn.disabled = false;
+      btn.style.opacity = '1';
+      btn.style.cursor = 'pointer';
+      btn.innerHTML = textoOriginalBtn;
+    }
+    if (typeof ocultarLoading === 'function') {
+      ocultarLoading();
+    }
+  };
+
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (!res || !res.listaUas) {
+          restaurarBotao();
+          alert("Nenhum dado encontrado para a Unidade Gestora selecionada.");
+          return;
+        }
+
+        if (typeof emitirRelatorioSetorialOficial === 'function') {
+          emitirRelatorioSetorialOficial(
+            res.listaUas,
+            res.mapaBensPorUa || {},
+            res.membros || [],
+            tituloUgCabecalho
+          );
+          setTimeout(restaurarBotao, 250);
+        } else {
+          restaurarBotao();
+          alert("Função emitirRelatorioSetorialOficial não encontrada no contexto.");
+        }
+      })
+      .withFailureHandler(function(err) {
+        restaurarBotao();
+        alert("Erro ao gerar relatório da UG: " + err.message);
+      })
+      .obterDadosRelatorioUgGerencial(codigoUg);
+  } else {
+    restaurarBotao();
+  }
+}
+
+/**
+ * Consulta no servidor se a chave da API do Gemini já está configurada
+ */
+function verificarStatusChaveGemini() {
+  const badge = document.getElementById('badge-status-gemini');
+  if (!badge) return;
+
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.configurada) {
+          badge.style.background = '#e6f4ea';
+          badge.style.color = '#137333';
+          badge.textContent = '✅ API Gemini ativa (' + res.mascara + ')';
+        } else {
+          badge.style.background = '#fef7e0';
+          badge.style.color = '#b06000';
+          badge.textContent = '⚠️ Chave Gemini não configurada (modo padrão)';
+        }
+      })
+      .withFailureHandler(function() {
+        badge.textContent = '⚠️ Status da chave indisponível';
+      })
+      .verificarStatusChaveApiGemini();
+  }
+}
+
+function alternarPainelChaveGemini() {
+  const box = document.getElementById('box-config-gemini');
+  if (!box) return;
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+}
+
+function salvarChaveGeminiSistema() {
+  const input = document.getElementById('input-gemini-api-key');
+  const chave = input ? input.value.trim() : '';
+  if (!chave) {
+    alert('Cole a chave da API do Gemini antes de salvar.');
+    return;
+  }
+
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        alert(res.mensagem || 'Chave salva com sucesso!');
+        if (input) input.value = '';
+        const box = document.getElementById('box-config-gemini');
+        if (box) box.style.display = 'none';
+        verificarStatusChaveGemini();
+      })
+      .withFailureHandler(function(err) {
+        alert('Erro ao salvar chave: ' + err.message);
+      })
+      .salvarChaveApiGemini(chave);
+  }
+}
+
+/**
+ * Dispara a consolidação dos dados 2026 + redação via IA e abre o documento formatado
+ */
+function gerarRelatorioFinal2026() {
+  const btn = document.getElementById('btn-gerar-relatorio-final-2026');
+  const textoOriginal = btn ? btn.innerHTML : '✨ Gerar Relatório Final 2026 com IA';
+
+  const parametros = {
+    exercicio: '2026',
+    oficioAbertura: document.getElementById('rf2026-oficio')?.value || '',
+    portariaComissao: document.getElementById('rf2026-portaria')?.value || '',
+    dataAbertura: document.getElementById('rf2026-data-abertura')?.value || '__/__/2026',
+    dataTreinamento: document.getElementById('rf2026-data-treinamento')?.value || '__/__/2026',
+    prazoComissoes: document.getElementById('rf2026-prazo-comissoes')?.value || '__/__/2026',
+    periodoLevantamento: document.getElementById('rf2026-periodo-levantamento')?.value || '__/__/2026 a __/__/2026',
+    periodoProcessamento: document.getElementById('rf2026-periodo-processamento')?.value || '__/__/2026 a 31/12/2026',
+    dataEncerramento: '31/12/2026',
+    dataEmissaoRelatorio: document.getElementById('rf2026-data-relatorio')?.value || 'Recife, 30 de dezembro de 2026.',
+    observacoesExtras: document.getElementById('rf2026-observacoes')?.value || ''
+  };
+
+  if (btn) {
+    btn.disabled = true;
+    btn.style.opacity = '0.7';
+    btn.innerHTML = '⏳ Consolidando dados e redigindo com IA...';
+  }
+  if (typeof exibirLoading === 'function') {
+    exibirLoading('Consolidando indicadores 2026 e redigindo o Relatório Final...');
+  }
+
+  const restaurar = () => {
+    if (btn) {
+      btn.disabled = false;
+      btn.style.opacity = '1';
+      btn.innerHTML = textoOriginal;
+    }
+    if (typeof ocultarLoading === 'function') {
+      ocultarLoading();
+    }
+  };
+
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        restaurar();
+        if (!res || !res.textos || !res.dadosConsolidados) {
+          alert('Não foi possível montar o relatório.');
+          return;
+        }
+        renderizarPreviewRelatorioFinal2026(res);
+      })
+      .withFailureHandler(function(err) {
+        restaurar();
+        alert('Erro ao gerar Relatório Final 2026: ' + err.message);
+      })
+      .gerarRelatorioFinal2026ComIA(parametros);
+  } else {
+    restaurar();
+  }
+}
+
+function formatarTextoParagrafosEditaveis_(texto) {
+  const limpo = String(texto || '').trim();
+  if (!limpo) return '<p></p>';
+  return limpo
+    .split(/\n{2,}/)
+    .map(p => `<p style="text-align: justify; text-indent: 28px; margin: 0 0 10px 0;">${p.replace(/\n/g, '<br>')}</p>`)
+    .join('');
+}
+
+function formatarMoedaBr_(valor) {
+  return Number(valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function formatarIntBr_(valor) {
+  return Number(valor || 0).toLocaleString('pt-BR');
+}
+
+/**
+ * Monta o HTML completo do Relatório Final 2026 no padrão oficial UFPE/PROAD/DGPD/CBMAC
+ */
+function renderizarPreviewRelatorioFinal2026(res) {
+  const modal = document.getElementById('modal-preview-relatorio-2026');
+  const container = document.getElementById('container-documento-relatorio-2026');
+  const badgeOrigem = document.getElementById('badge-origem-texto-2026');
+  if (!modal || !container) return;
+
+  const cfg = res.parametros;
+  const txt = res.textos;
+  const dados = res.dadosConsolidados;
+  const resumo = dados.resumoExecutivo || {};
+  const ugs = dados.ugs || [];
+  const consGlobal = dados.totaisConservacao || {};
+  const convSiads = dados.conversaoSiads || {};
+
+  if (badgeOrigem) {
+    badgeOrigem.innerHTML = res.usadoIA
+      ? '✨ <strong>Texto redigido via Gemini IA</strong> com base nos dados reais de 2026. Clique em qualquer parágrafo para editar antes de imprimir.'
+      : 'ℹ️ ' + (res.avisoIA || 'Texto gerado pelo modelo padrão.') + ' Clique em qualquer parágrafo para editar.';
+  }
+
+  // Tabela 1: Comissões e Gestores Designados
+  const linhasTabela1 = ugs.map(u => `
+    <tr>
+      <td style="text-align:center;">${u.codigoUg}</td>
+      <td>${u.nomeUg}</td>
+      <td style="text-align:center;">${u.siglaUg}</td>
+      <td style="text-align:center;">${u.tipoAtuacao}</td>
+      <td style="text-align:center;">${u.oficio || '-'}</td>
+      <td style="text-align:center;">${u.qtdMembros}</td>
+    </tr>
+  `).join('');
+
+  // Tabela 2: Cobertura Estrutural de UAs por UG
+  const linhasTabela2 = ugs.map(u => `
+    <tr>
+      <td style="text-align:center;">${u.codigoUg}</td>
+      <td>${u.nomeUg} (${u.siglaUg})</td>
+      <td style="text-align:center;">${u.totalUas}</td>
+      <td style="text-align:center;">${u.uasConcluidas}</td>
+      <td style="text-align:center;">${u.uasSemCarga}</td>
+      <td style="text-align:center;">${u.uasEmAndamento}</td>
+      <td style="text-align:center;">${u.uasPendentes}</td>
+      <td style="text-align:center; font-weight:bold;">${u.pctUasConcluidas}%</td>
+    </tr>
+  `).join('');
+
+  // Tabela 3: Posição Patrimonial no SIADS por UG
+  const ugsOrdenadasSiads = [...ugs].sort((a, b) => b.bensSiads - a.bensSiads);
+  const linhasTabela3 = ugsOrdenadasSiads.map(u => `
+    <tr>
+      <td style="text-align:center;">${u.codigoUg}</td>
+      <td>${u.nomeUg}</td>
+      <td style="text-align:center;">${u.siglaUg}</td>
+      <td style="text-align:right;">${formatarIntBr_(u.bensSiads)}</td>
+      <td style="text-align:right;">${u.pctQtdSiads}%</td>
+      <td style="text-align:right;">${formatarMoedaBr_(u.valorSiads)}</td>
+      <td style="text-align:right;">${u.pctValorSiads}%</td>
+    </tr>
+  `).join('');
+
+  // Tabela 4: Bens Inventariados por Unidade Gestora
+  const linhasTabela4 = ugs.map(u => `
+    <tr>
+      <td style="text-align:center;">${u.codigoUg}</td>
+      <td>${u.nomeUg}</td>
+      <td style="text-align:center;">${u.siglaUg}</td>
+      <td style="text-align:right;">${u.qtdInventariada > 0 ? formatarIntBr_(u.qtdInventariada) : '-'}</td>
+      <td style="text-align:right;">${u.pctParticipacao}%</td>
+    </tr>
+  `).join('');
+
+  // Tabela 5: Relação Inventariados x SIADS
+  const linhasTabela5 = ugs.map(u => `
+    <tr>
+      <td style="text-align:center;">${u.codigoUg}</td>
+      <td style="text-align:center;">${u.siglaUg}</td>
+      <td style="text-align:right;">${formatarIntBr_(u.bensSiads)}</td>
+      <td style="text-align:right;">${formatarIntBr_(u.qtdInventariada)}</td>
+      <td style="text-align:right;">${u.diferencaSiads >= 0 ? '+' : ''}${formatarIntBr_(u.diferencaSiads)}</td>
+      <td style="text-align:right; font-weight:bold;">${u.pctCoberturaSiads !== null ? u.pctCoberturaSiads + '%' : '-'}</td>
+    </tr>
+  `).join('');
+
+  // Tabela 6: Estado de Conservação (Decreto nº 9.373/2018)
+  const linhasTabela6 = ugs.map(u => `
+    <tr>
+      <td style="text-align:center;">${u.codigoUg}</td>
+      <td style="text-align:center;">${u.siglaUg}</td>
+      <td style="text-align:right;">${u.conservacao.EM_USO || '-'}</td>
+      <td style="text-align:right;">${u.conservacao.OCIOSO || '-'}</td>
+      <td style="text-align:right;">${u.conservacao.RECUPERAVEL || '-'}</td>
+      <td style="text-align:right;">${u.conservacao.ANTIECONOMICO || '-'}</td>
+      <td style="text-align:right;">${u.conservacao.IRRECUPERAVEL || '-'}</td>
+      <td style="text-align:right;">${u.conservacao.NAO_INFORMADO || '-'}</td>
+      <td style="text-align:right; font-weight:bold;">${u.qtdInventariada || '-'}</td>
+    </tr>
+  `).join('');
+
+  // Tabela 7: Indicadores Complementares (Sem Plaqueta & Corresponsáveis)
+  const linhasTabela7 = ugs.filter(u => u.qtdInventariada > 0).map(u => `
+    <tr>
+      <td style="text-align:center;">${u.codigoUg}</td>
+      <td style="text-align:center;">${u.siglaUg}</td>
+      <td style="text-align:right;">${formatarIntBr_(u.qtdInventariada)}</td>
+      <td style="text-align:right;">${formatarIntBr_(u.semPlaqueta)}</td>
+      <td style="text-align:right;">${formatarIntBr_(u.semPlaquetaComProcesso)}</td>
+      <td style="text-align:right;">${u.pctCorresponsavel}%</td>
+    </tr>
+  `).join('');
+
+  container.innerHTML = `
+    <style>
+      .rf-capa { text-align: center; padding: 30px 10px 50px 10px; border-bottom: 2px solid #800000; margin-bottom: 30px; }
+      .rf-capa p { margin: 2px 0; font-weight: bold; font-size: 13px; text-transform: uppercase; }
+      .rf-capa h1 { margin: 70px 0 15px 0; font-size: 22px; color: #800000; text-transform: uppercase; }
+      .rf-capa h2 { margin: 0 0 80px 0; font-size: 18px; color: #222; }
+      .rf-sec-title { color: #800000; font-size: 15px; font-weight: bold; text-transform: uppercase; margin: 24px 0 10px 0; border-bottom: 1px solid #ddd; padding-bottom: 3px; page-break-after: avoid; }
+      .rf-tab-title { font-weight: bold; font-size: 12px; margin: 16px 0 6px 0; color: #222; page-break-after: avoid; }
+      .rf-table { width: 100%; border-collapse: collapse; font-size: 10.5px; margin-bottom: 16px; }
+      .rf-table th, .rf-table td { border: 1px solid #666; padding: 4px 6px; }
+      .rf-table th { background: #f0f0f0; font-weight: bold; }
+      .rf-table tfoot td { background: #f7f7f7; font-weight: bold; }
+      .rf-editavel { padding: 4px 6px; border-radius: 4px; transition: background 0.15s; }
+      .rf-editavel:hover { background: #f8fbff; outline: 1px dashed #1a73e8; }
+      .rf-quebra { page-break-before: always; }
+    </style>
+
+    <!-- CAPA -->
+    <div class="rf-capa">
+      <p>SERVIÇO PÚBLICO FEDERAL</p>
+      <p>UNIVERSIDADE FEDERAL DE PERNAMBUCO</p>
+      <p>PRÓ-REITORIA DE ADMINISTRAÇÃO</p>
+      <p>DIRETORIA DE GESTÃO PATRIMONIAL E DOCUMENTAL</p>
+      <p>COORDENAÇÃO DE BENS MÓVEIS E ALMOXARIFADO CENTRAL</p>
+      <p>DIVISÃO DE BENS MÓVEIS</p>
+
+      <h1>RELATÓRIO DE INVENTÁRIO ANUAL DOS BENS MÓVEIS DA UFPE</h1>
+      <h2>EXERCÍCIO ${cfg.exercicio}</h2>
+
+      <p style="margin-top: 60px; font-size: 12px;">Recife/PE — ${cfg.exercicio}</p>
+    </div>
+
+    <!-- INTRODUÇÃO -->
+    <div class="rf-sec-title">INTRODUÇÃO</div>
+    <div class="rf-editavel" contenteditable="true">${formatarTextoParagrafosEditaveis_(txt.introducao)}</div>
+
+    <!-- 1. LEGISLAÇÃO -->
+    <div class="rf-sec-title">1. LEGISLAÇÃO</div>
+    <ul style="margin: 6px 0 14px 20px;">
+      <li>Lei nº 4.320, de 17 de março de 1964;</li>
+      <li>Decreto nº 9.373, de 11 de maio de 2018;</li>
+      <li>Decreto-Lei nº 200, de 25 de fevereiro de 1967;</li>
+      <li>Instrução Normativa SEDAP nº 205, de 08 de abril de 1988;</li>
+      <li>Instrução Normativa DASP nº 142, de 05 de agosto de 1983;</li>
+      <li>Acórdão TCU nº 7.232/2017 – Segunda Câmara;</li>
+      <li>Resolução CONSAD/UFPE nº 03/2018.</li>
+    </ul>
+
+    <!-- 2. CRONOGRAMA GERAL -->
+    <div class="rf-sec-title">2. CRONOGRAMA GERAL</div>
+    <div class="rf-editavel" contenteditable="true">${formatarTextoParagrafosEditaveis_(txt.cronogramaTexto)}</div>
+    <table class="rf-table">
+      <thead>
+        <tr><th colspan="2" style="text-align:center;">CRONOGRAMA DO INVENTÁRIO ${cfg.exercicio}</th></tr>
+        <tr><th style="width: 28%;">DATA / PERÍODO</th><th>ATIVIDADE</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>${cfg.dataAbertura}</td><td>Abertura do Inventário Anual ${cfg.exercicio} (${cfg.oficioAbertura}).</td></tr>
+        <tr><td>${cfg.dataTreinamento}</td><td>Webinar / Treinamento sobre o Inventário Anual de Bens Móveis ${cfg.exercicio}.</td></tr>
+        <tr><td>${cfg.prazoComissoes}</td><td>Prazo final para indicação das Comissões Setoriais ou atualização do Gestor Patrimonial.</td></tr>
+        <tr><td>${cfg.periodoLevantamento}</td><td>Execução do Levantamento Físico Setorial no Módulo Inventário.</td></tr>
+        <tr><td>${cfg.periodoProcessamento}</td><td>Crítica dos Levantamentos, Conversão SIPAC → SIADS e Emissão do Relatório Geral.</td></tr>
+        <tr><td>${cfg.dataEncerramento}</td><td>Encerramento do Inventário ${cfg.exercicio}.</td></tr>
+      </tbody>
+    </table>
+
+    <!-- 3. CAPACITAÇÃO -->
+    <div class="rf-sec-title">3. CAPACITAÇÃO</div>
+    <div class="rf-editavel" contenteditable="true">${formatarTextoParagrafosEditaveis_(txt.capacitacao)}</div>
+
+    <!-- 4. COMISSÃO INVENTARIANTE -->
+    <div class="rf-sec-title">4. COMISSÃO INVENTARIANTE</div>
+    <div class="rf-editavel" contenteditable="true">${formatarTextoParagrafosEditaveis_(txt.comissaoInventariante)}</div>
+
+    <!-- 5. METODOLOGIA -->
+    <div class="rf-sec-title">5. METODOLOGIA</div>
+    <div class="rf-editavel" contenteditable="true">${formatarTextoParagrafosEditaveis_(txt.metodologia)}</div>
+
+    <!-- 6. COMUNICAÇÃO E DIVULGAÇÃO -->
+    <div class="rf-sec-title">6. COMUNICAÇÃO E DIVULGAÇÃO DAS ORIENTAÇÕES SOBRE O PROCESSO DE INVENTÁRIO ANUAL</div>
+    <div class="rf-editavel" contenteditable="true">${formatarTextoParagrafosEditaveis_(txt.comunicacao)}</div>
+
+    <div class="rf-quebra"></div>
+
+    <!-- 7. DADOS GERAIS DO INVENTÁRIO 2026 -->
+    <div class="rf-sec-title">7. DADOS GERAIS DO INVENTÁRIO ${cfg.exercicio}</div>
+    <div class="rf-editavel" contenteditable="true">${formatarTextoParagrafosEditaveis_(txt.analiseDadosGerais)}</div>
+
+    <div class="rf-tab-title">Tabela 1 – Comissões Setoriais, Gestores Patrimoniais e Servidores Designados por UG</div>
+    <table class="rf-table">
+      <thead>
+        <tr>
+          <th>COD. UG</th>
+          <th>UNIDADE GESTORA</th>
+          <th>SIGLA</th>
+          <th>MODALIDADE</th>
+          <th>OFÍCIO / PORTARIA</th>
+          <th>DESIGNADOS</th>
+        </tr>
+      </thead>
+      <tbody>${linhasTabela1}</tbody>
+      <tfoot>
+        <tr>
+          <td colspan="5" style="text-align:right;">TOTAL DE SERVIDORES DESIGNADOS</td>
+          <td style="text-align:center;">${formatarIntBr_(resumo.totalServidoresDesignados)}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="rf-tab-title">Tabela 2 – Cobertura Estrutural das Unidades Administrativas (UAs) por Unidade Gestora</div>
+    <table class="rf-table">
+      <thead>
+        <tr>
+          <th>COD. UG</th>
+          <th>UNIDADE GESTORA</th>
+          <th>TOTAL UAs</th>
+          <th>CONCLUÍDAS</th>
+          <th>SEM CARGA</th>
+          <th>EM ANDAMENTO</th>
+          <th>PENDENTES</th>
+          <th>COBERTURA UAs</th>
+        </tr>
+      </thead>
+      <tbody>${linhasTabela2}</tbody>
+    </table>
+
+    <div class="rf-tab-title">Tabela 3 – Posição Patrimonial no SIADS por Unidade Gestora (Quantidade e Valor Contábil)</div>
+    <table class="rf-table">
+      <thead>
+        <tr>
+          <th>COD. UG</th>
+          <th>UNIDADE GESTORA</th>
+          <th>SIGLA</th>
+          <th>QTD. SIADS</th>
+          <th>% QTD</th>
+          <th>VALOR SIADS (R$)</th>
+          <th>% VALOR</th>
+        </tr>
+      </thead>
+      <tbody>${linhasTabela3}</tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3" style="text-align:right;">TOTAL GERAL SIADS</td>
+          <td style="text-align:right;">${formatarIntBr_(resumo.totalBensSiads)}</td>
+          <td style="text-align:right;">100%</td>
+          <td style="text-align:right;">${formatarMoedaBr_(resumo.totalValorSiads)}</td>
+          <td style="text-align:right;">100%</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="rf-tab-title">Tabela 4 – Bens Inventariados por Unidade Gestora</div>
+    <table class="rf-table">
+      <thead>
+        <tr>
+          <th>COD. UG</th>
+          <th>UNIDADE GESTORA</th>
+          <th>SIGLA</th>
+          <th>QTD. INVENTARIADA</th>
+          <th>% PARTICIPAÇÃO</th>
+        </tr>
+      </thead>
+      <tbody>${linhasTabela4}</tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3" style="text-align:right;">TOTAL INVENTARIADO</td>
+          <td style="text-align:right;">${formatarIntBr_(resumo.totalBensInventariados)}</td>
+          <td style="text-align:right;">100%</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="rf-tab-title">Tabela 5 – Relação entre Bens Inventariados e Bens Registrados no SIADS por Unidade Gestora</div>
+    <table class="rf-table">
+      <thead>
+        <tr>
+          <th>COD. UG</th>
+          <th>SIGLA</th>
+          <th>POSIÇÃO SIADS</th>
+          <th>INVENTARIADOS</th>
+          <th>DIFERENÇA</th>
+          <th>% COBERTURA</th>
+        </tr>
+      </thead>
+      <tbody>${linhasTabela5}</tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2" style="text-align:right;">CONSOLIDADO UFPE</td>
+          <td style="text-align:right;">${formatarIntBr_(resumo.totalBensSiads)}</td>
+          <td style="text-align:right;">${formatarIntBr_(resumo.totalBensInventariados)}</td>
+          <td style="text-align:right;">${formatarIntBr_((resumo.totalBensInventariados || 0) - (resumo.totalBensSiads || 0))}</td>
+          <td style="text-align:right;">${resumo.pctCoberturaGlobal !== null ? resumo.pctCoberturaGlobal + '%' : '-'}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="rf-quebra"></div>
+
+    <!-- ANÁLISE DE CONSERVAÇÃO E INSERVÍVEIS -->
+    <div class="rf-editavel" contenteditable="true">${formatarTextoParagrafosEditaveis_(txt.analiseConservacaoInserviveis)}</div>
+
+    <div class="rf-tab-title">Tabela 6 – Distribuição dos Bens Inventariados por Estado de Conservação (Decreto nº 9.373/2018)</div>
+    <table class="rf-table">
+      <thead>
+        <tr>
+          <th>UG</th>
+          <th>SIGLA</th>
+          <th>EM USO</th>
+          <th>OCIOSO</th>
+          <th>RECUPERÁVEL</th>
+          <th>ANTIECONÔMICO</th>
+          <th>IRRECUPERÁVEL</th>
+          <th>NÃO INF.</th>
+          <th>TOTAL</th>
+        </tr>
+      </thead>
+      <tbody>${linhasTabela6}</tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2" style="text-align:right;">TOTAL</td>
+          <td style="text-align:right;">${formatarIntBr_(consGlobal.EM_USO)}</td>
+          <td style="text-align:right;">${formatarIntBr_(consGlobal.OCIOSO)}</td>
+          <td style="text-align:right;">${formatarIntBr_(consGlobal.RECUPERAVEL)}</td>
+          <td style="text-align:right;">${formatarIntBr_(consGlobal.ANTIECONOMICO)}</td>
+          <td style="text-align:right;">${formatarIntBr_(consGlobal.IRRECUPERAVEL)}</td>
+          <td style="text-align:right;">${formatarIntBr_(consGlobal.NAO_INFORMADO)}</td>
+          <td style="text-align:right;">${formatarIntBr_(resumo.totalBensInventariados)}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- INDICADORES COMPLEMENTARES -->
+    <div class="rf-editavel" contenteditable="true">${formatarTextoParagrafosEditaveis_(txt.analiseIndicadoresComplementares)}</div>
+
+    <div class="rf-tab-title">Tabela 7 – Indicadores de Governança: Bens Sem Plaqueta e Responsabilização Patrimonial (Conversão SIADS: ${formatarIntBr_(convSiads.convertidos)} / ${formatarIntBr_(convSiads.comTombo)} tombos)</div>
+    <table class="rf-table">
+      <thead>
+        <tr>
+          <th>COD. UG</th>
+          <th>SIGLA</th>
+          <th>INVENTARIADOS</th>
+          <th>SEM PLAQUETA</th>
+          <th>COM PROCESSO</th>
+          <th>% COM CORRESPONSÁVEL</th>
+        </tr>
+      </thead>
+      <tbody>${linhasTabela7}</tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2" style="text-align:right;">TOTAL GERAL</td>
+          <td style="text-align:right;">${formatarIntBr_(resumo.totalBensInventariados)}</td>
+          <td style="text-align:right;">${formatarIntBr_(resumo.totalSemPlaqueta)}</td>
+          <td style="text-align:right;">${formatarIntBr_(resumo.totalSemPlaquetaComProcesso)}</td>
+          <td style="text-align:right;">${resumo.pctCorresponsavelGlobal || 0}%</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- 8. CONSIDERAÇÕES FINAIS -->
+    <div class="rf-sec-title">8. CONSIDERAÇÕES FINAIS</div>
+    <div class="rf-editavel" contenteditable="true">${formatarTextoParagrafosEditaveis_(txt.consideracoesFinais)}</div>
+
+    <p style="text-align: right; margin-top: 28px; font-weight: bold;">${cfg.dataEmissaoRelatorio}</p>
+
+    <div style="margin-top: 40px; text-align: center; font-size: 12px; page-break-inside: avoid;">
+      <p style="margin: 0; font-weight: bold;">COMISSÃO PERMANENTE DE INVENTÁRIO – UFPE</p>
+      <p style="margin: 2px 0 30px 0;">Diretoria de Gestão Patrimonial e Documental / Pró-Reitoria de Administração</p>
+
+      <div style="border-top: 1px solid #333; width: 320px; margin: 0 auto; padding-top: 5px;">
+        <strong>Coordenação de Bens Móveis e Almoxarifado Central</strong><br>
+        DGPD / PROAD / UFPE
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'block';
+}
+
+function fecharPreviewRelatorio2026() {
+  const modal = document.getElementById('modal-preview-relatorio-2026');
+  if (modal) modal.style.display = 'none';
+}
+
+/**
+ * Abre o diálogo nativo de impressão/PDF do navegador exclusivamente com o Relatório Final 2026
+ */
+function imprimirRelatorioFinal2026Oficial() {
+  const docEl = document.getElementById('container-documento-relatorio-2026');
+  if (!docEl) return;
+
+  if (!document.getElementById('estilo-impressao-rf2026')) {
+    const style = document.createElement('style');
+    style.id = 'estilo-impressao-rf2026';
+    style.innerHTML = `
+      #area-impressao-rf2026 { display: none; }
+      @media print {
+        body > *:not(#area-impressao-rf2026) { display: none !important; }
+        #area-impressao-rf2026 {
+          display: block !important;
+          font-family: 'Times New Roman', Georgia, serif;
+          color: #000;
+          font-size: 12pt;
+          line-height: 1.5;
+        }
+        #area-impressao-rf2026 .rf-editavel { outline: none !important; background: transparent !important; padding: 0 !important; }
+        @page { size: A4 portrait; margin: 18mm 15mm; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  let area = document.getElementById('area-impressao-rf2026');
+  if (!area) {
+    area = document.createElement('div');
+    area.id = 'area-impressao-rf2026';
+    document.body.appendChild(area);
+  }
+
+  area.innerHTML = docEl.innerHTML;
+  setTimeout(() => window.print(), 150);
+}
+
+// =========================================================================
+// TELA DEDICADA DO RELATÓRIO FINAL 2026: NAVEGAÇÃO, EDIÇÃO E EXPORTAÇÃO WORD
+// =========================================================================
+
+function abrirTelaRelatorioFinal2026() {
+  if (typeof ocultarTodasAsTelas === 'function') {
+    ocultarTodasAsTelas();
+  } else {
+    var gerencial = document.getElementById('screen-gerencial');
+    if (gerencial) gerencial.style.display = 'none';
+  }
+
+  var telaRel = document.getElementById('screen-relatorio-final-2026');
+  if (telaRel) {
+    telaRel.style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  verificarStatusChaveGemini();
+}
+
+function voltarAoPainelGerencialDeRelatorio() {
+  if (typeof ocultarTodasAsTelas === 'function') {
+    ocultarTodasAsTelas();
+  }
+  var telaRel = document.getElementById('screen-relatorio-final-2026');
+  if (telaRel) telaRel.style.display = 'none';
+
+  var gerencial = document.getElementById('screen-gerencial');
+  if (gerencial) gerencial.style.display = 'block';
+}
+
+function alternarPainelChaveGemini() {
+  var box = document.getElementById('box-config-gemini');
+  if (!box) return;
+  box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
+}
+
+function verificarStatusChaveGemini() {
+  var badge = document.getElementById('badge-status-gemini');
+  if (!badge || typeof google === 'undefined' || !google.script || !google.script.run) return;
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (res && res.configurada) {
+        badge.textContent = '✅ API Gemini Ativa (' + res.mascara + ')';
+        badge.style.background = '#e6f4ea';
+        badge.style.color = '#137333';
+      } else {
+        badge.textContent = 'ℹ️ Modo Padrão (Sem Chave Gemini)';
+        badge.style.background = '#fef7e0';
+        badge.style.color = '#b06000';
+      }
+    })
+    .withFailureHandler(function() {
+      badge.textContent = 'ℹ️ Modo Padrão Disponível';
+    })
+    .verificarStatusChaveApiGemini();
+}
+
+function salvarChaveGeminiSistema() {
+  var input = document.getElementById('input-gemini-api-key');
+  var chave = input ? input.value.trim() : '';
+  if (!chave) {
+    alert('Por favor, cole sua chave de API do Google Gemini.');
+    return;
+  }
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      alert(res.mensagem);
+      if (input) input.value = '';
+      var box = document.getElementById('box-config-gemini');
+      if (box) box.style.display = 'none';
+      verificarStatusChaveGemini();
+    })
+    .withFailureHandler(function(err) {
+      alert('Erro ao salvar chave: ' + err.message);
+    })
+    .salvarChaveApiGemini(chave);
+}
+
+function processarRelatorioFinal2026() {
+  var btn = document.getElementById('btn-processar-relatorio-final-2026');
+  var textoOriginal = btn ? btn.innerHTML : '';
+
+  if (btn) {
+    btn.disabled = true;
+    btn.style.opacity = '0.75';
+    btn.innerHTML = '⏳ Processando dados e redigindo relatório...';
+  }
+  if (typeof exibirLoading === 'function') {
+    exibirLoading('Consolidando dados de 2026, ofícios e portarias...');
+  }
+
+  var parametros = {
+    oficiosExpedidos: document.getElementById('rf2026-oficios')?.value || '',
+    portariasSetoriais: document.getElementById('rf2026-portarias-setoriais')?.value || '',
+    portariaComissaoPermanente: document.getElementById('rf2026-portaria-permanente')?.value || '',
+    dataAbertura: document.getElementById('rf2026-data-abertura')?.value || '',
+    prazoComissoes: document.getElementById('rf2026-prazo-comissoes')?.value || '',
+    periodoLevantamento: document.getElementById('rf2026-periodo-levantamento')?.value || '',
+    periodoProcessamento: document.getElementById('rf2026-periodo-processamento')?.value || '',
+    dataEmissaoRelatorio: document.getElementById('rf2026-data-relatorio')?.value || '',
+    observacoesExtras: document.getElementById('rf2026-observacoes')?.value || ''
+  };
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (btn) {
+        btn.disabled = false;
+        btn.style.opacity = '1';
+        btn.innerHTML = textoOriginal;
+      }
+      if (typeof ocultarLoading === 'function') ocultarLoading();
+
+      renderizarDocumentoEditavelRelatorio2026(res);
+    })
+    .withFailureHandler(function(err) {
+      if (btn) {
+        btn.disabled = false;
+        btn.style.opacity = '1';
+        btn.innerHTML = textoOriginal;
+      }
+      if (typeof ocultarLoading === 'function') ocultarLoading();
+      alert('Erro ao processar Relatório Final 2026: ' + err.message);
+    })
+    .gerarRelatorioFinal2026ComIA(parametros);
+}
+
+function executarComandoEditorWord(comando) {
+  document.execCommand(comando, false, null);
+}
+
+function formatarParagrafosEditaveis2026_(texto) {
+  var partes = String(texto || '').split(/\n\s*\n/);
+  return partes
+    .map(function(p) { return p.trim(); })
+    .filter(function(p) { return p.length > 0; })
+    .map(function(p) {
+      return '<p style="text-align: justify; text-indent: 1.25cm; margin: 0 0 10px 0;">' +
+        p.replace(/\n/g, '<br>') +
+        '</p>';
+    })
+    .join('');
+}
+
+function renderizarDocumentoEditavelRelatorio2026(res) {
+  var secaoEditor = document.getElementById('secao-editor-relatorio-2026');
+  var container = document.getElementById('container-documento-relatorio-2026');
+  var badgeOrigem = document.getElementById('badge-origem-texto-2026');
+  if (!secaoEditor || !container) return;
+
+  var cfg = res.parametros || {};
+  var t = res.textos || {};
+  var dados = res.dadosConsolidados || {};
+  var resumo = dados.resumoExecutivo || {};
+  var ugs = dados.ugs || [];
+  var cons = dados.totaisConservacao || {};
+  var comissoesPortaria = res.comissoesPortaria2026 || [];
+
+  if (badgeOrigem) {
+    badgeOrigem.textContent = res.usadoIA
+      ? '✨ Texto redigido via Gemini IA com base nos Ofícios 2026, Portarias de 13/10/2026 e dados reais do sistema.'
+      : (res.avisoIA || '📄 Texto institucional gerado com base nos Ofícios 2026, Portarias de 13/10/2026 e dados reais.');
+  }
+
+  // Tabela 2: Comissões Setoriais (Portarias de 13/10/2026)
+  var linhasComissoesPortaria = comissoesPortaria.map(function(c, idx) {
+    return '<tr>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:center;">' + (idx + 1) + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; font-weight:bold;">' + c.sigla + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px;">' + c.nome + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px;">' + c.presidente + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px;">' + c.substituto + '</td>' +
+    '</tr>';
+  }).join('');
+
+  // Tabela 3: Atuação por UG no Sistema
+  var linhasUgsAtuacao = ugs.map(function(u) {
+    return '<tr>' +
+      '<td style="border:1px solid #444; padding:4px 6px;">' + u.siglaUg + ' - ' + u.nomeUg + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:center;">' + u.tipoAtuacao + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:center;">' + (u.qtdMembros || 0) + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px;">' + (u.presidente || '-') + '</td>' +
+    '</tr>';
+  }).join('');
+
+  // Tabela 4: Quantitativo Inventariado x Posição SIADS
+  var linhasQuantitativo = ugs.map(function(u) {
+    return '<tr>' +
+      '<td style="border:1px solid #444; padding:4px 6px;">' + u.siglaUg + ' - ' + u.nomeUg + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:right;">' + (u.bensSiads || 0).toLocaleString('pt-BR') + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:right;">' + (u.qtdInventariada || 0).toLocaleString('pt-BR') + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:right;">' + (u.pctCoberturaSiads !== null ? u.pctCoberturaSiads + '%' : '-') + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:right;">' + (u.pctParticipacao || 0) + '%</td>' +
+    '</tr>';
+  }).join('');
+
+  // Tabela 5: Conservação e Inservíveis (Decreto nº 9.373/2018)
+  var linhasConservacao = ugs.map(function(u) {
+    var c = u.conservacao || {};
+    return '<tr>' +
+      '<td style="border:1px solid #444; padding:4px 6px;">' + u.siglaUg + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:right;">' + (c.EM_USO || 0).toLocaleString('pt-BR') + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:right;">' + (c.OCIOSO || 0).toLocaleString('pt-BR') + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:right;">' + (c.RECUPERAVEL || 0).toLocaleString('pt-BR') + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:right;">' + (c.ANTIECONOMICO || 0).toLocaleString('pt-BR') + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:right;">' + (c.IRRECUPERAVEL || 0).toLocaleString('pt-BR') + '</td>' +
+      '<td style="border:1px solid #444; padding:4px 6px; text-align:right; font-weight:bold;">' + (u.inserviveis || 0).toLocaleString('pt-BR') + '</td>' +
+    '</tr>';
+  }).join('');
+
+  container.innerHTML =
+    '<style>' +
+      '.bloco-editavel-rf2026 { padding: 6px 8px; border-radius: 4px; border: 1px dashed transparent; transition: all 0.15s; }' +
+      '.bloco-editavel-rf2026:hover, .bloco-editavel-rf2026:focus { border-color: #1a73e8; background-color: #f8fbff; outline: none; }' +
+    '</style>' +
+
+    '<!-- CAPA INSTITUCIONAL -->' +
+    '<div class="bloco-editavel-rf2026" contenteditable="true" style="text-align: center; padding: 30px 10px 40px 10px;">' +
+      '<p style="margin: 0; font-weight: bold; font-size: 13px;">MINISTÉRIO DA EDUCAÇÃO</p>' +
+      '<p style="margin: 2px 0; font-weight: bold; font-size: 13px;">UNIVERSIDADE FEDERAL DE PERNAMBUCO</p>' +
+      '<p style="margin: 2px 0; font-weight: bold; font-size: 12px;">PRÓ-REITORIA DE ADMINISTRAÇÃO – PROAD</p>' +
+      '<p style="margin: 2px 0; font-weight: bold; font-size: 12px;">DIRETORIA DE GESTÃO PATRIMONIAL E DOCUMENTAL – DGPD</p>' +
+      '<p style="margin: 2px 0 60px 0; font-weight: bold; font-size: 12px;">COORDENAÇÃO DE BENS MÓVEIS E ALMOXARIFADO CENTRAL – CBMAC</p>' +
+      '<h1 style="font-size: 18px; text-transform: uppercase; letter-spacing: 0.5px; margin: 40px 0 16px 0;">RELATÓRIO DE INVENTÁRIO ANUAL DOS BENS MÓVEIS DA UFPE</h1>' +
+      '<p style="font-size: 15px; font-weight: bold; margin: 0 0 80px 0;">EXERCÍCIO 2026</p>' +
+      '<p style="font-size: 12px; font-weight: bold; margin-top: 80px;">RECIFE – PE<br>DEZEMBRO / 2026</p>' +
+    '</div>' +
+
+    '<div class="quebra-pagina-word" style="page-break-before: always; border-top: 2px dashed #ccc; margin: 24px 0;"></div>' +
+
+    '<!-- CAPÍTULO 1 -->' +
+    '<div class="bloco-editavel-rf2026" contenteditable="true">' +
+      '<h2 style="font-size: 14px; text-transform: uppercase; margin: 16px 0 10px 0;">1. INTRODUÇÃO E EMBASAMENTO LEGAL</h2>' +
+      formatarParagrafosEditaveis2026_(t.introducao) +
+    '</div>' +
+
+    '<!-- CAPÍTULO 2 -->' +
+    '<div class="bloco-editavel-rf2026" contenteditable="true">' +
+      '<h2 style="font-size: 14px; text-transform: uppercase; margin: 18px 0 10px 0;">2. CRONOGRAMA GERAL ATUALIZADO (EXERCÍCIO 2026)</h2>' +
+      formatarParagrafosEditaveis2026_(t.cronogramaTexto) +
+      '<p style="font-size: 11px; font-weight: bold; text-align: center; margin: 10px 0 4px 0;">Tabela 1 – Cronograma Oficial do Inventário Anual de Bens Móveis 2026</p>' +
+      '<table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 12px;">' +
+        '<thead><tr style="background: #eaeaea;">' +
+          '<th style="border:1px solid #444; padding:6px; width: 28%;">DATAS</th>' +
+          '<th style="border:1px solid #444; padding:6px;">ATIVIDADE / ATO NORMATIVO</th>' +
+        '</tr></thead>' +
+        '<tbody>' +
+          '<tr><td style="border:1px solid #444; padding:5px;">21/08/2026</td><td style="border:1px solid #444; padding:5px;">Solicitação de indicação das Comissões Setoriais (Ofício Circular nº 18/2026 – CBMAC-PROAD).</td></tr>' +
+          '<tr><td style="border:1px solid #444; padding:5px;">10/09/2026</td><td style="border:1px solid #444; padding:5px;">Expedição dos Ofícios Circulares nº 21/2026 (Abertura) e nº 22/2026 (Prorrogação das indicações).</td></tr>' +
+          '<tr><td style="border:1px solid #444; padding:5px;">16/09/2026</td><td style="border:1px solid #444; padding:5px;">Abertura oficial do Inventário 2026 e Webinar de Treinamento on-line (10h, Google Meet).</td></tr>' +
+          '<tr><td style="border:1px solid #444; padding:5px;">25/09/2026</td><td style="border:1px solid #444; padding:5px;">Prazo final prorrogado para indicação formal das Comissões Setoriais via SIPAC.</td></tr>' +
+          '<tr><td style="border:1px solid #444; padding:5px;">13/10/2026</td><td style="border:1px solid #444; padding:5px;">Publicação das Portarias de Designação das Comissões Setoriais de Inventário 2026.</td></tr>' +
+          '<tr><td style="border:1px solid #444; padding:5px;">16/09 a 04/12/2026</td><td style="border:1px solid #444; padding:5px;">Execução do Levantamento do Inventário Setorial no sistema informatizado (prorrogado de 27/11/2026 pelo Ofício Circular nº 47/2026 – DGPD-PROAD).</td></tr>' +
+          '<tr><td style="border:1px solid #444; padding:5px;">04/12/2026</td><td style="border:1px solid #444; padding:5px;">Prazo final prorrogado para envio dos Relatórios de Inventário Setorial via SIPAC à CBMAC (12.69.16).</td></tr>' +
+          '<tr><td style="border:1px solid #444; padding:5px;">07/12 a 31/12/2026</td><td style="border:1px solid #444; padding:5px;">Processamento dos levantamentos, emissão do Relatório Geral e entrega do Inventário 2026.</td></tr>' +
+          '<tr><td style="border:1px solid #444; padding:5px;">31/12/2026</td><td style="border:1px solid #444; padding:5px;">Encerramento oficial do Inventário Anual de Bens Móveis 2026.</td></tr>' +
+        '</tbody>' +
+      '</table>' +
+    '</div>' +
+
+    '<!-- CAPÍTULO 3 -->' +
+    '<div class="bloco-editavel-rf2026" contenteditable="true">' +
+      '<h2 style="font-size: 14px; text-transform: uppercase; margin: 18px 0 10px 0;">3. CAPACITAÇÃO E ORIENTAÇÃO TÉCNICA</h2>' +
+      formatarParagrafosEditaveis2026_(t.capacitacao) +
+    '</div>' +
+
+    '<!-- CAPÍTULO 4 -->' +
+    '<div class="bloco-editavel-rf2026" contenteditable="true">' +
+      '<h2 style="font-size: 14px; text-transform: uppercase; margin: 18px 0 10px 0;">4. DA COMISSÃO INVENTARIANTE E COMISSÕES SETORIAIS</h2>' +
+      formatarParagrafosEditaveis2026_(t.comissaoInventariante) +
+      '<p style="font-size: 11px; font-weight: bold; text-align: center; margin: 12px 0 4px 0;">Tabela 2 – Comissões Setoriais Designadas nas Portarias Publicadas em 13/10/2026</p>' +
+      '<table style="width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 12px;">' +
+        '<thead><tr style="background: #eaeaea;">' +
+          '<th style="border:1px solid #444; padding:4px; width: 32px;">Nº</th>' +
+          '<th style="border:1px solid #444; padding:4px; width: 95px;">SIGLA UG</th>' +
+          '<th style="border:1px solid #444; padding:4px;">UNIDADE GESTORA</th>' +
+          '<th style="border:1px solid #444; padding:4px;">PRESIDENTE DA COMISSÃO</th>' +
+          '<th style="border:1px solid #444; padding:4px;">SUBSTITUTO</th>' +
+        '</tr></thead>' +
+        '<tbody>' + linhasComissoesPortaria + '</tbody>' +
+      '</table>' +
+    '</div>' +
+
+    '<!-- CAPÍTULO 5 -->' +
+    '<div class="bloco-editavel-rf2026" contenteditable="true">' +
+      '<h2 style="font-size: 14px; text-transform: uppercase; margin: 18px 0 10px 0;">5. METODOLOGIA APLICADA (SISTEMA INFORMATIZADO 2026)</h2>' +
+      formatarParagrafosEditaveis2026_(t.metodologia) +
+    '</div>' +
+
+    '<!-- CAPÍTULO 6 -->' +
+    '<div class="bloco-editavel-rf2026" contenteditable="true">' +
+      '<h2 style="font-size: 14px; text-transform: uppercase; margin: 18px 0 10px 0;">6. COMUNICAÇÃO E DIVULGAÇÃO DAS ORIENTAÇÕES</h2>' +
+      formatarParagrafosEditaveis2026_(t.comunicacao) +
+    '</div>' +
+
+    '<!-- CAPÍTULO 7 -->' +
+    '<div class="bloco-editavel-rf2026" contenteditable="true">' +
+      '<h2 style="font-size: 14px; text-transform: uppercase; margin: 18px 0 10px 0;">7. DADOS GERAIS E RESULTADOS CONSOLIDADOS DO INVENTÁRIO 2026</h2>' +
+      formatarParagrafosEditaveis2026_(t.analiseDadosGerais) +
+
+      '<p style="font-size: 11px; font-weight: bold; text-align: center; margin: 12px 0 4px 0;">Tabela 3 – Situação Operacional e Equipes Designadas no Sistema por Unidade Gestora</p>' +
+      '<table style="width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 14px;">' +
+        '<thead><tr style="background: #eaeaea;">' +
+          '<th style="border:1px solid #444; padding:4px;">UNIDADE GESTORA</th>' +
+          '<th style="border:1px solid #444; padding:4px;">MODALIDADE</th>' +
+          '<th style="border:1px solid #444; padding:4px;">MEMBROS</th>' +
+          '<th style="border:1px solid #444; padding:4px;">RESPONSÁVEL NO SISTEMA</th>' +
+        '</tr></thead>' +
+        '<tbody>' + linhasUgsAtuacao + '</tbody>' +
+      '</table>' +
+
+      '<p style="font-size: 11px; font-weight: bold; text-align: center; margin: 12px 0 4px 0;">Tabela 4 – Comparativo Quantitativo: Carga SIADS x Bens Inventariados Fisicamente</p>' +
+      '<table style="width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 14px;">' +
+        '<thead><tr style="background: #eaeaea;">' +
+          '<th style="border:1px solid #444; padding:4px;">UNIDADE GESTORA</th>' +
+          '<th style="border:1px solid #444; padding:4px; text-align:right;">QTD. SIADS</th>' +
+          '<th style="border:1px solid #444; padding:4px; text-align:right;">INVENTARIADOS</th>' +
+          '<th style="border:1px solid #444; padding:4px; text-align:right;">COBERTURA (%)</th>' +
+          '<th style="border:1px solid #444; padding:4px; text-align:right;">PARTICIPAÇÃO (%)</th>' +
+        '</tr></thead>' +
+        '<tbody>' + linhasQuantitativo + '</tbody>' +
+        '<tfoot><tr style="background: #f2f2f2; font-weight: bold;">' +
+          '<td style="border:1px solid #444; padding:5px;">TOTAL GERAL UFPE</td>' +
+          '<td style="border:1px solid #444; padding:5px; text-align:right;">' + (resumo.totalBensSiads || 0).toLocaleString('pt-BR') + '</td>' +
+          '<td style="border:1px solid #444; padding:5px; text-align:right;">' + (resumo.totalBensInventariados || 0).toLocaleString('pt-BR') + '</td>' +
+          '<td style="border:1px solid #444; padding:5px; text-align:right;">' + (resumo.pctCoberturaGlobal !== null ? resumo.pctCoberturaGlobal + '%' : '-') + '</td>' +
+          '<td style="border:1px solid #444; padding:5px; text-align:right;">100%</td>' +
+        '</tr></tfoot>' +
+      '</table>' +
+
+      '<h3 style="font-size: 13px; margin: 14px 0 8px 0;">7.1. Estado de Conservação e Bens Inservíveis (Decreto nº 9.373/2018)</h3>' +
+      formatarParagrafosEditaveis2026_(t.analiseConservacaoInserviveis) +
+
+      '<p style="font-size: 11px; font-weight: bold; text-align: center; margin: 12px 0 4px 0;">Tabela 5 – Classificação do Estado de Conservação dos Bens por Unidade Gestora</p>' +
+      '<table style="width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 14px;">' +
+        '<thead><tr style="background: #eaeaea;">' +
+          '<th style="border:1px solid #444; padding:4px;">UG</th>' +
+          '<th style="border:1px solid #444; padding:4px; text-align:right;">EM USO</th>' +
+          '<th style="border:1px solid #444; padding:4px; text-align:right;">OCIOSO</th>' +
+          '<th style="border:1px solid #444; padding:4px; text-align:right;">RECUPERÁVEL</th>' +
+          '<th style="border:1px solid #444; padding:4px; text-align:right;">ANTIECON.</th>' +
+          '<th style="border:1px solid #444; padding:4px; text-align:right;">IRRECUP.</th>' +
+          '<th style="border:1px solid #444; padding:4px; text-align:right;">TOTAL INSERV.</th>' +
+        '</tr></thead>' +
+        '<tbody>' + linhasConservacao + '</tbody>' +
+        '<tfoot><tr style="background: #f2f2f2; font-weight: bold;">' +
+          '<td style="border:1px solid #444; padding:5px;">TOTAL</td>' +
+          '<td style="border:1px solid #444; padding:5px; text-align:right;">' + (cons.EM_USO || 0).toLocaleString('pt-BR') + '</td>' +
+          '<td style="border:1px solid #444; padding:5px; text-align:right;">' + (cons.OCIOSO || 0).toLocaleString('pt-BR') + '</td>' +
+          '<td style="border:1px solid #444; padding:5px; text-align:right;">' + (cons.RECUPERAVEL || 0).toLocaleString('pt-BR') + '</td>' +
+          '<td style="border:1px solid #444; padding:5px; text-align:right;">' + (cons.ANTIECONOMICO || 0).toLocaleString('pt-BR') + '</td>' +
+          '<td style="border:1px solid #444; padding:5px; text-align:right;">' + (cons.IRRECUPERAVEL || 0).toLocaleString('pt-BR') + '</td>' +
+          '<td style="border:1px solid #444; padding:5px; text-align:right;">' + ((cons.OCIOSO || 0) + (cons.RECUPERAVEL || 0) + (cons.ANTIECONOMICO || 0) + (cons.IRRECUPERAVEL || 0)).toLocaleString('pt-BR') + '</td>' +
+        '</tr></tfoot>' +
+      '</table>' +
+
+      '<h3 style="font-size: 13px; margin: 14px 0 8px 0;">7.2. Indicadores de Saneamento, Bens sem Plaqueta e Migração SIADS</h3>' +
+      formatarParagrafosEditaveis2026_(t.analiseIndicadoresComplementares) +
+    '</div>' +
+
+    '<!-- CAPÍTULO 8 E ASSINATURAS -->' +
+    '<div class="bloco-editavel-rf2026" contenteditable="true">' +
+      '<h2 style="font-size: 14px; text-transform: uppercase; margin: 18px 0 10px 0;">8. CONSIDERAÇÕES FINAIS</h2>' +
+      formatarParagrafosEditaveis2026_(t.consideracoesFinais) +
+      '<p style="text-align: right; margin-top: 24px; font-weight: bold;">' + (cfg.dataEmissaoRelatorio || 'Recife, 30 de dezembro de 2026.') + '</p>' +
+
+      '<table style="width: 100%; border-collapse: collapse; margin-top: 38px; text-align: center; font-size: 11px;">' +
+        '<tr>' +
+          '<td style="width: 50%; padding: 18px 12px;">__________________________________________<br><strong>Elizangela Correia Souza</strong><br>SIAPE 1732141 – CAF/PROAD<br>Membro da Comissão</td>' +
+          '<td style="width: 50%; padding: 18px 12px;">__________________________________________<br><strong>Emerson Silvano Souza da Silva</strong><br>SIAPE 3390736 – CTRANS/DGPD/PROAD<br>Membro da Comissão</td>' +
+        '</tr>' +
+        '<tr>' +
+          '<td style="width: 50%; padding: 18px 12px;">__________________________________________<br><strong>François Braga de Azevedo Filho</strong><br>SIAPE 2211475 – CPG/DGPD/PROAD<br>Membro da Comissão</td>' +
+          '<td style="width: 50%; padding: 18px 12px;">__________________________________________<br><strong>Claudio Roberto Veloso da Costa</strong><br>SIAPE 1855024 – DAC/CBMAC/DGPD/PROAD<br>Membro da Comissão</td>' +
+        '</tr>' +
+        '<tr>' +
+          '<td colspan="2" style="padding: 24px 12px 6px 12px;">____________________________________________________<br><strong>Rafael Magno dos Santos Camelo</strong><br>SIAPE nº 2413560 – DGPD/PROAD<br>Coordenador de Bens Móveis e Almoxarifado Central</td>' +
+        '</tr>' +
+      '</table>' +
+    '</div>';
+
+  secaoEditor.style.display = 'block';
+  secaoEditor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/**
+ * Gera e baixa o Relatório Final editado em formato Word (.doc) compatível com MS Word / LibreOffice
+ */
+function exportarRelatorioFinal2026ParaWord() {
+  var container = document.getElementById('container-documento-relatorio-2026');
+  if (!container || !container.innerHTML.trim()) {
+    alert('Processe o relatório antes de gerar o arquivo Word.');
+    return;
+  }
+
+  // Clona o conteúdo editado pelo usuário e limpa marcações visuais de edição
+  var clone = container.cloneNode(true);
+  clone.querySelectorAll('style').forEach(function(el) { el.remove(); });
+  clone.querySelectorAll('[contenteditable]').forEach(function(el) {
+    el.removeAttribute('contenteditable');
+    el.classList.remove('bloco-editavel-rf2026');
+    el.style.border = 'none';
+    el.style.backgroundColor = 'transparent';
+    el.style.padding = '0';
+  });
+  clone.querySelectorAll('.quebra-pagina-word').forEach(function(el) {
+    el.outerHTML = '<br clear="all" style="page-break-before:always; mso-break-type:section-break" />';
+  });
+
+  var htmlWord =
+    '<html xmlns:o="urn:schemas-microsoft-com:office:office" ' +
+          'xmlns:w="urn:schemas-microsoft-com:office:word" ' +
+          'xmlns="http://www.w3.org/TR/REC-html40">' +
+    '<head>' +
+      '<meta charset="utf-8">' +
+      '<title>Relatório Final de Inventário 2026 - UFPE</title>' +
+      '<!--[if gte mso 9]>' +
+      '<xml>' +
+        '<w:WordDocument>' +
+          '<w:View>Print</w:View>' +
+          '<w:Zoom>100</w:Zoom>' +
+          '<w:DoNotOptimizeForBrowser/>' +
+        '</w:WordDocument>' +
+      '</xml>' +
+      '<![endif]-->' +
+      '<style>' +
+        '@page WordSection1 {' +
+          'size: 595.3pt 841.9pt;' +
+          'margin: 2.5cm 2.0cm 2.5cm 2.5cm;' +
+          'mso-header-margin: 1.25cm;' +
+          'mso-footer-margin: 1.25cm;' +
+        '}' +
+        'div.WordSection1 { page: WordSection1; }' +
+        'body { font-family: "Times New Roman", serif; font-size: 12pt; line-height: 1.5; color: #000000; }' +
+        'h1 { font-size: 16pt; font-weight: bold; }' +
+        'h2 { font-size: 13pt; font-weight: bold; page-break-after: avoid; }' +
+        'h3 { font-size: 12pt; font-weight: bold; page-break-after: avoid; }' +
+        'p { margin: 0 0 8pt 0; }' +
+        'table { width: 100%; border-collapse: collapse; margin-bottom: 10pt; }' +
+        'th, td { border: 1pt solid #444444; padding: 4pt 5pt; font-size: 9.5pt; }' +
+        'th { background-color: #eaeaea; font-weight: bold; }' +
+      '</style>' +
+    '</head>' +
+    '<body>' +
+      '<div class="WordSection1">' +
+        clone.innerHTML +
+      '</div>' +
+    '</body>' +
+    '</html>';
+
+  var blob = new Blob(['\ufeff', htmlWord], {
+    type: 'application/msword;charset=utf-8'
+  });
+
+  var url = URL.createObjectURL(blob);
+  var link = document.createElement('a');
+  link.href = url;
+  link.download = 'Relatorio_Final_Inventario_UFPE_2026.doc';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+}
+
 </script>
