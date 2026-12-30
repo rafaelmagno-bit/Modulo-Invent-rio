@@ -219,7 +219,7 @@
 
 
 <!-- ===================================================================== -->
-<!-- TELA 2 DEDICADA: PROCESSAMENTO, EDIÇÃO E EXPORTAÇÃO WORD (2026)       -->
+<!-- TELA 2 DEDICADA: PROCESSAMENTO, EDIÇÃO E EXPORTAÇÃO WORD (DINÂMICA)   -->
 <!-- ===================================================================== -->
 <div id="screen-relatorio-final-2026" class="screen-panel" style="display: none; max-width: 1120px; margin: 0 auto; padding-bottom: 40px;">
 
@@ -229,7 +229,9 @@
       <button type="button" onclick="voltarAoPainelGerencialDeRelatorio()" style="background: #f1f3f4; border: 1px solid #ccc; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; color: #333; margin-bottom: 6px;">
         ← Voltar ao Painel Gerencial
       </button>
-      <h2 style="margin: 0; color: #1a3a6c; font-size: 20px;">📑 Processamento do Relatório Final — Inventário 2026</h2>
+      <h2 style="margin: 0; color: #1a3a6c; font-size: 20px;">
+        📑 Processamento do Relatório Final — Inventário <span class="lbl-exercicio-rf">2026</span>
+      </h2>
       <p style="margin: 3px 0 0 0; color: #666; font-size: 12px;">
         Consolide os dados do levantamento, processe a redação oficial, edite o texto livremente e exporte em formato Word.
       </p>
@@ -257,45 +259,56 @@
       </button>
     </div>
     <small style="display: block; margin-top: 6px; color: #666; font-size: 11px;">
-      Caso não informe uma chave, o sistema utilizará o gerador institucional padrão já adaptado aos Ofícios Circulares nº 18, 21, 22 e 47/2026 e às Portarias de 13/10/2026.
+      Caso não informe uma chave, o sistema utilizará o gerador institucional padrão adaptado aos atos normativos do exercício selecionado.
     </small>
   </div>
 
-  <!-- Bloco 1: Parâmetros Institucionais Pré-preenchidos com os Ofícios e Portarias 2026 -->
+  <!-- Bloco 1: Parâmetros Institucionais e Atos Normativos do Exercício -->
   <div style="background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); margin-bottom: 22px;">
     <h3 style="margin: 0 0 12px 0; color: #333; font-size: 15px; border-bottom: 1px solid #eee; padding-bottom: 8px;">
-      1. Parâmetros Institucionais e Atos Normativos do Exercício 2026
+      1. Parâmetros Institucionais e Atos Normativos do Exercício <span class="lbl-exercicio-rf">2026</span>
     </h3>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px;">
       <div>
-        <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Ofícios Circulares Expedidos (2026)</label>
+        <label style="display: block; font-size: 11px; font-weight: bold; color: #1a3a6c; margin-bottom: 3px;">Exercício (Ano de Referência) *</label>
+        <input type="number" id="rf2026-exercicio" min="2020" max="2099" value="2026" onchange="atualizarDefaultsPorExercicioRelatorio()" style="width: 100%; padding: 7px 9px; border: 1.5px solid #1a3a6c; border-radius: 5px; font-size: 13px; font-weight: bold; color: #1a3a6c; background: #f4f8ff;">
+      </div>
+
+      <div>
+        <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Ofícios Circulares Expedidos</label>
         <input type="text" id="rf2026-oficios" value="Ofícios Circulares nº 18, 21 e 22/2026 – CBMAC-PROAD e Ofício Circular nº 47/2026 – DGPD-PROAD" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
       </div>
+
       <div>
-        <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Portarias das Comissões Setoriais</label>
-        <input type="text" id="rf2026-portarias-setoriais" value="Portarias de Designação das Comissões Setoriais (Boletim Oficial UFPE de 13/10/2026)" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
-      </div>
-      <div>
-        <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Portaria da Comissão Permanente</label>
-        <input type="text" id="rf2026-portaria-permanente" value="Portaria de Pessoal UFPE (Comissão Permanente de Inventário 2026)" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
-      </div>
+  <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Portarias das Comissões Setoriais</label>
+  <input type="text" id="rf2026-portarias-setoriais" value="Portarias de Designação das Comissões Setoriais (outubro/2026 e retificações de 23/12/2026 – Proc. 23076.078311/2026-58)" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
+</div>
+<div>
+  <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Portaria da Comissão Permanente</label>
+  <input type="text" id="rf2026-portaria-permanente" value="Portaria nº 5918, de 11 de dezembro de 2026 (Processo nº 23076.098524/2026-29)" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
+</div>
+
       <div>
         <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Abertura e Webinar de Capacitação</label>
         <input type="text" id="rf2026-data-abertura" value="16/09/2026 (Treinamento on-line às 10h via Google Meet)" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
       </div>
+
       <div>
         <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Prazo Indicação Comissões Setoriais</label>
         <input type="text" id="rf2026-prazo-comissoes" value="25/09/2026 (prorrogado pelo Ofício Circular nº 22/2026)" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
       </div>
+
       <div>
         <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Período Levantamento e Entrega Setorial</label>
         <input type="text" id="rf2026-periodo-levantamento" value="16/09/2026 a 04/12/2026 (prorrogado pelo Ofício Circular nº 47/2026)" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
       </div>
+
       <div>
         <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Processamento e Relatório Geral</label>
         <input type="text" id="rf2026-periodo-processamento" value="07/12/2026 a 31/12/2026" style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
       </div>
+
       <div>
         <label style="display: block; font-size: 11px; font-weight: bold; color: #444; margin-bottom: 3px;">Local e Data de Fechamento</label>
         <input type="text" id="rf2026-data-relatorio" value="Recife, 30 de dezembro de 2026." style="width: 100%; padding: 7px 9px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px;">
@@ -311,18 +324,17 @@
 
     <div style="display: flex; justify-content: flex-end; gap: 10px;">
       <button type="button" id="btn-processar-relatorio-final-2026" onclick="processarRelatorioFinal2026()" class="btn-principal" style="background-color: #1a3a6c; font-size: 14px; padding: 11px 22px;">
-        ✨ Processar Redação do Relatório Final 2026
+        ✨ Processar Redação do Relatório Final <span class="lbl-exercicio-rf">2026</span>
       </button>
     </div>
   </div>
 
   <!-- Bloco 2: Área de Edição Livre do Relatório Processado + Exportação Word -->
   <div id="secao-editor-relatorio-2026" style="display: none; background: #fff; border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,0.08); overflow: hidden; border: 1px solid #dce3ec;">
-
     <!-- Barra Fixa de Edição e Exportação -->
     <div style="position: sticky; top: 0; z-index: 20; background: #1a3a6c; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
       <div>
-        <strong style="font-size: 14px;">✏️ Editor do Relatório Final 2026 (Clique em qualquer trecho para alterar o texto)</strong>
+        <strong style="font-size: 14px;">✏️ Editor do Relatório Final <span class="lbl-exercicio-rf">2026</span> (Clique em qualquer trecho para alterar o texto)</strong>
         <div id="badge-origem-texto-2026" style="font-size: 11px; opacity: 0.92; margin-top: 2px;"></div>
       </div>
 
@@ -331,7 +343,6 @@
         <button type="button" onclick="executarComandoEditorWord('italic')" title="Itálico" style="background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35); padding: 6px 10px; border-radius: 5px; cursor: pointer; font-style: italic;">I</button>
         <button type="button" onclick="executarComandoEditorWord('underline')" title="Sublinhado" style="background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35); padding: 6px 10px; border-radius: 5px; cursor: pointer; text-decoration: underline;">U</button>
         <button type="button" onclick="executarComandoEditorWord('justifyFull')" title="Justificar" style="background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35); padding: 6px 10px; border-radius: 5px; cursor: pointer; font-size: 12px;">≡ Justificar</button>
-
         <button type="button" onclick="exportarRelatorioFinal2026Word()" style="background: #2b579a; color: #fff; border: 1px solid rgba(255,255,255,0.4); padding: 8px 14px; border-radius: 6px; font-weight: bold; font-size: 12px; cursor: pointer; margin-left: 6px;">
           📘 Baixar Word (.doc)
         </button>
